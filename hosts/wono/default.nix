@@ -30,6 +30,23 @@
     extraPackages = [ pkgs.jq ];
   };
 
+  # redis is in home.packages; run it as an agent (the old homebrew agent
+  # pointed at a formula that homebrew cleanup had removed).
+  launchd.user.agents.redis = {
+    script = ''
+      dir="${config.users.users.ulatbulu.home}/Library/Application Support/redis"
+      mkdir -p "$dir"
+      exec ${pkgs.redis}/bin/redis-server --dir "$dir"
+    '';
+    serviceConfig = {
+      RunAtLoad = true;
+      KeepAlive = true;
+      StandardOutPath = "${config.users.users.ulatbulu.home}/Library/Logs/redis.log";
+      StandardErrorPath = "${config.users.users.ulatbulu.home}/Library/Logs/redis.log";
+      LimitLoadToSessionType = "Aqua";
+    };
+  };
+
   # Re-theme sketchybar when wallpaper changes; also runs at login.
   launchd.user.agents.sketchybar-wallpaper-colors = {
     path = [ pkgs.matugen "/run/current-system/sw/bin" "/usr/bin" "/bin" "/usr/sbin" "/sbin" ];
