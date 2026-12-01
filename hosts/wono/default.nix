@@ -72,6 +72,7 @@
     taps = [
       "abue-ammar/tinycast"
       "anomalyco/tap"
+      "darrylmorley/whatcable"
       "subhashhhhhh/tether"
     ];
     brews = [
@@ -109,6 +110,7 @@
       "tether"
       "tinycast"
       "utm"
+      "whatcable"
       "wifiman"
       "wireshark-app"
     ];
