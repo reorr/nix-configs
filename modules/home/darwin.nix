@@ -1,4 +1,4 @@
-{ lib, ... }:
+{ lib, config, ... }:
 
 {
   imports = [ ./common.nix ];
@@ -9,6 +9,9 @@
   home.sessionPath = [ "/etc/profiles/per-user/ulatbulu/bin" ];
 
   home.file = {
+    # Rex ships its CLI inside the app bundle; expose it on PATH via ~/.local/bin.
+    ".local/bin/rex".source = config.lib.file.mkOutOfStoreSymlink
+      "${config.home.homeDirectory}/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex";
     ".config/ghostty/config".source = ../../dotfiles/ghostty/config;
     # ".config/tmux/tmux.conf".source = ../../dotfiles/tmux/tmux.conf;
     ".config/nvim".source = ../../dotfiles/nvim;
