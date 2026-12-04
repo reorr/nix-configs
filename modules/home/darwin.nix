@@ -12,6 +12,10 @@
     # Rex ships its CLI inside the app bundle; expose it on PATH via ~/.local/bin.
     ".local/bin/rex".source = config.lib.file.mkOutOfStoreSymlink
       "${config.home.homeDirectory}/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex";
+    # Brew's php@8.3 is keg-only and loses the `php` symlink on upgrade/relink.
+    # ~/.local/bin precedes /opt/homebrew/bin, so this always wins.
+    ".local/bin/php".source = config.lib.file.mkOutOfStoreSymlink
+      "/opt/homebrew/opt/php@8.3/bin/php";
     ".config/ghostty/config".source = ../../dotfiles/ghostty/config;
     # ".config/tmux/tmux.conf".source = ../../dotfiles/tmux/tmux.conf;
     ".config/nvim".source = ../../dotfiles/nvim;
