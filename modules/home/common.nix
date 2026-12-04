@@ -97,7 +97,7 @@ in
   programs.zsh = {
     enable = true;
     enableCompletion = false;
-    initExtra = zshrc;
+    initContent = zshrc;
     envExtra = ''. "$HOME/.cargo/env"'';
     profileExtra = ''
       eval "$(/opt/homebrew/bin/brew shellenv zsh)"
@@ -109,7 +109,7 @@ in
 
   programs.starship = {
     enable = true;
-    # Already initialised in initExtra; avoid a second `starship init zsh`.
+    # Already initialised in initContent; avoid a second `starship init zsh`.
     enableZshIntegration = false;
     settings = {
       add_newline = false;
