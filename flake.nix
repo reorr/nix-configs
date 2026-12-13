@@ -26,9 +26,13 @@
       url = "github:homebrew/homebrew-cask";
       flake = false;
     };
+    llm-agents = {
+      url = "github:numtide/llm-agents.nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
-  outputs = inputs@{ self, nix-darwin, nixpkgs, home-manager, nix-homebrew, homebrew-bundle, homebrew-core, homebrew-cask }:
+  outputs = inputs@{ self, nix-darwin, nixpkgs, home-manager, nix-homebrew, homebrew-bundle, homebrew-core, homebrew-cask, llm-agents }:
   let
     darwin_ARM = "aarch64-darwin";
 
@@ -36,7 +40,11 @@
       # List packages installed in system profile. To search by name, run:
       # $ nix-env -qaP | grep wget
       environment.systemPackages =
-      [ pkgs.vim pkgs.omniwm];
+      [ pkgs.vim pkgs.omniwm ]
+      ++ (with llm-agents.packages.${darwin_ARM}; [ claude-code antigravity-cli opencode2 pi amp ]);
+
+      # claude-code, antigravity-cli, opencode2 are unfree upstream binaries.
+      nixpkgs.config.allowUnfree = true;
 
       # Necessary for using flakes on this system.
       nix.settings.experimental-features = "nix-command flakes";

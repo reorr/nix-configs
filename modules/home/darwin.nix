@@ -16,6 +16,9 @@
     # ~/.local/bin precedes /opt/homebrew/bin, so this always wins.
     ".local/bin/php".source = config.lib.file.mkOutOfStoreSymlink
       "/opt/homebrew/opt/php@8.3/bin/php";
+    # llm-agents.nix ships opencode v2 as `opencode2`; expose it under the usual name.
+    ".local/bin/opencode".source = config.lib.file.mkOutOfStoreSymlink
+      "/run/current-system/sw/bin/opencode2";
     ".config/ghostty/config".source = ../../dotfiles/ghostty/config;
     # ".config/tmux/tmux.conf".source = ../../dotfiles/tmux/tmux.conf;
     ".config/nvim".source = ../../dotfiles/nvim;

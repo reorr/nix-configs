@@ -90,10 +90,10 @@
       "php-cs-fixer"
       "php@8.3"
       "rtk"
-      "anomalyco/tap/opencode-v2"
       "wakeonlan"
     ];
     casks = [
+      "amp-app"
       "bruno"
       "dbeaver-community"
       "dbx"
