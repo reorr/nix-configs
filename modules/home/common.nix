@@ -70,6 +70,7 @@ in
     cloudflared
     dive
     fzf
+    glab
     glow
     grpcurl
     hey
