@@ -41,7 +41,7 @@
       # $ nix-env -qaP | grep wget
       environment.systemPackages =
       [ pkgs.vim pkgs.omniwm ]
-      ++ (with llm-agents.packages.${darwin_ARM}; [ claude-code antigravity-cli opencode2 pi amp ]);
+      ++ (with llm-agents.packages.${darwin_ARM}; [ claude-code antigravity-cli opencode2 pi amp t3code t3code-desktop ]);
 
       # claude-code, antigravity-cli, opencode2 are unfree upstream binaries.
       nixpkgs.config.allowUnfree = true;
