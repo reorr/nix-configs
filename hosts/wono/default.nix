@@ -23,6 +23,18 @@
     TrackpadTwoFingerFromRightEdgeSwipeGesture = 3;
   };
 
+  system.defaults.dock = {
+    autohide = true;
+    show-recents = false;
+    orientation = "bottom";
+    tilesize = 53;
+    largesize = 70;
+    magnification = true;
+    expose-group-apps = true;
+    showMissionControlGestureEnabled = false;
+    wvous-br-corner = 14;
+  };
+
   users.knownUsers = [ "ulatbulu" ];
   users.users.ulatbulu = {
     uid = 501;
