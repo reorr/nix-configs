@@ -4,6 +4,7 @@
   system.primaryUser = "ulatbulu";
 
   system.defaults.universalaccess.reduceMotion = true;
+  system.defaults.NSGlobalDomain._HIHideMenuBar = true;
 
   users.knownUsers = [ "ulatbulu" ];
   users.users.ulatbulu = {
