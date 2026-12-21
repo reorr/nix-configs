@@ -3,6 +3,8 @@
 {
   system.primaryUser = "ulatbulu";
 
+  system.defaults.universalaccess.reduceMotion = true;
+
   users.knownUsers = [ "ulatbulu" ];
   users.users.ulatbulu = {
     uid = 501;
