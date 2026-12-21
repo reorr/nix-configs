@@ -6,6 +6,23 @@
   system.defaults.universalaccess.reduceMotion = true;
   system.defaults.NSGlobalDomain._HIHideMenuBar = true;
 
+  system.defaults.trackpad = {
+    Clicking = true;
+    TrackpadThreeFingerDrag = true;
+    TrackpadPinch = true;
+    TrackpadRotate = true;
+    TrackpadRightClick = true;
+    TrackpadTwoFingerDoubleTapGesture = true;
+    TrackpadMomentumScroll = true;
+    TrackpadThreeFingerHorizSwipeGesture = 0;
+    TrackpadThreeFingerVertSwipeGesture = 0;
+    TrackpadThreeFingerTapGesture = 0;
+    TrackpadFourFingerHorizSwipeGesture = 0;
+    TrackpadFourFingerVertSwipeGesture = 0;
+    TrackpadFourFingerPinchGesture = 2;
+    TrackpadTwoFingerFromRightEdgeSwipeGesture = 3;
+  };
+
   users.knownUsers = [ "ulatbulu" ];
   users.users.ulatbulu = {
     uid = 501;
