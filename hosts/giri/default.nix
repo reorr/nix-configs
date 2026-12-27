@@ -39,6 +39,9 @@
   environment.systemPackages = with pkgs; [
     sbctl
     ghostty
+    # file manager: answers org.freedesktop.FileManager1 (mandara "Open
+    # folder" / "Show in folder") and registers the inode/directory handler
+    nautilus
   ];
 
   time.timeZone = "Asia/Jakarta";
