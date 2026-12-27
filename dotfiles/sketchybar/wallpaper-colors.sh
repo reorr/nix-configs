@@ -5,7 +5,7 @@ export PATH="$PATH:/etc/profiles/per-user/$(id -un)/bin:/run/current-system/sw/b
 
 INDEX="$HOME/Library/Application Support/com.apple.wallpaper/Store/Index.plist"
 OUT="$HOME/.cache/sketchybar/colors.sh"
-OMNI_SETTINGS="$HOME/.config/omniwm/settings.toml"
+OMNI_SETTINGS="$HOME/.config/omniwm/settings.luau"
 
 wallpaper_path() {
   if [ -f "$INDEX" ]; then
@@ -39,39 +39,18 @@ patch_border() {
   read -r dr dg db <<< "$(rgb_floats "$ACCENT_DARK")"
   tmp=$(mktemp)
   awk -v lr="$lr" -v lg="$lg" -v lb="$lb" -v dr="$dr" -v dg="$dg" -v db="$db" '
-    BEGIN { light = 0; dark = 0; saw_dark = 0 }
-    /^\[borders\.color\]$/ { light = 1; dark = 0; print; next }
-    /^\[borders\.darkColor\]$/ { light = 0; dark = 1; saw_dark = 1; print; next }
-    /^\[borders\.glow\]$/ {
-      if (!saw_dark) {
-        saw_dark = 1
-        print "[borders.darkColor]"
-        print "alpha = 1.0"
-        print "red = " dr
-        print "green = " dg
-        print "blue = " db
-        print ""
-      }
-      light = 0; dark = 0; print; next
-    }
-    /^\[/ { light = 0; dark = 0 }
-    light && /^[ \t]*red[ \t]*=/ { print "red = " lr; next }
-    light && /^[ \t]*green[ \t]*=/ { print "green = " lg; next }
-    light && /^[ \t]*blue[ \t]*=/ { print "blue = " lb; next }
-    dark && /^[ \t]*red[ \t]*=/ { print "red = " dr; next }
-    dark && /^[ \t]*green[ \t]*=/ { print "green = " dg; next }
-    dark && /^[ \t]*blue[ \t]*=/ { print "blue = " db; next }
+    /^    borders = \{$/ { in_borders = 1 }
+    in_borders && /^        color = \{$/ { light = 1; dark = 0; print; next }
+    in_borders && /^        darkColor = \{$/ { light = 0; dark = 1; print; next }
+    in_borders && /^        \},$/ { light = 0; dark = 0 }
+    in_borders && /^    \},$/ { in_borders = 0 }
+    light && /^            red = / { print "            red = " lr ","; next }
+    light && /^            green = / { print "            green = " lg ","; next }
+    light && /^            blue = / { print "            blue = " lb ","; next }
+    dark && /^            red = / { print "            red = " dr ","; next }
+    dark && /^            green = / { print "            green = " dg ","; next }
+    dark && /^            blue = / { print "            blue = " db ","; next }
     { print }
-    END {
-      if (!saw_dark) {
-        print ""
-        print "[borders.darkColor]"
-        print "alpha = 1.0"
-        print "red = " dr
-        print "green = " dg
-        print "blue = " db
-      }
-    }
   ' "$OMNI_SETTINGS" > "$tmp"
   mv "$tmp" "$OMNI_SETTINGS"
 }
@@ -80,7 +59,7 @@ if img=$(wallpaper_path) && [ -f "$img" ] \
   && matugen image "$img" -c "$HOME/.config/matugen/config.toml" \
        --prefer saturation >/dev/null 2>&1; then
   source "$OUT"
-  if [ -f "$OMNI_SETTINGS" ] && grep -q '^\[borders\.color\]$' "$OMNI_SETTINGS"; then
+  if [ -f "$OMNI_SETTINGS" ] && grep -q '^    borders = {$' "$OMNI_SETTINGS"; then
     patch_border
   fi
 else
