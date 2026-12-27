@@ -35,7 +35,7 @@
     extraConfig = ''
       include optional=true "/home/imo/.config/mandara/generated/niri.kdl"
 
-      # CF-FV1 panel: 2160x1440 native, 1.25x scale (logical 1728x1152)
+      // CF-FV1 panel: 2160x1440 native, 1.25x scale (logical 1728x1152)
       output "eDP-1" {
           scale 1.25
       }
