@@ -2,6 +2,36 @@
 
 {
   home.packages = with pkgs; [
+    # shared CLI basics + dev toolchain (also on darwin)
+    git
+    helix
+    file
+    unzip
+    zip
+    _7zz
+    tree
+    fd
+    ripgrep
+    htop
+    lsof
+    bc
+    xxd
+    binutils
+    dnsutils
+    pciutils
+    usbutils
+    whois
+    ffmpeg
+    imagemagick
+    fastfetch
+    nix-tree
+    nix-index
+    # gcc only: gcc-wrapper and clang-wrapper both ship bin/c++ and collide in
+    # the Home-Manager buildEnv (clang is available via `nix develop` shells)
+    gcc
+    gnumake
+    pkg-config
+
     aria2
     bat
     btop
@@ -26,6 +56,11 @@
     prettyping
     scrcpy
   ];
+
+  programs.direnv = {
+    enable = true;
+    nix-direnv.enable = true;
+  };
 
   home.sessionPath = [ "$HOME/.local/bin/" ];
 
@@ -115,5 +150,7 @@
     ".config/tmux".source = ../../dotfiles/tmux;
     ".config/containers".source = ../../dotfiles/containers;
     ".config/matugen/config.toml".source = ../../dotfiles/matugen/config.toml;
+    # _7zz installs `7zz` only; expose the usual `7z` name too
+    ".local/bin/7z".source = "${pkgs._7zz}/bin/7zz";
   };
 }

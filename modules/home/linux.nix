@@ -5,8 +5,16 @@
 
   home.stateVersion = "25.11";
 
-  # zshrc calls `mise activate zsh` (macOS gets it from brew).
-  home.packages = with pkgs; [ mise ];
+  # Linux-only packages; the shared CLI/dev basics live in common.nix.
+  home.packages = with pkgs; [
+    mise            # zshrc calls `mise activate zsh` (macOS gets it from brew)
+    psmisc          # killall/pstree — not available on darwin
+    gvfs            # trash/mounts in nautilus & GTK file choosers
+    # Wayland desktop utilities
+    wl-clipboard    # wl-copy / wl-paste
+    playerctl
+    brightnessctl
+  ];
 
   home.file = {
     ".config/gtk-4.0/gtk.css".source = ../../dotfiles/gtk-4.0/gtk.css;

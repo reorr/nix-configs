@@ -8,7 +8,7 @@ Notes on the current design: **systemd-homed encrypted home + ephemeral root
 | # | Issue | Effect |
 |---|-------|--------|
 | 1 | **`/var/lib/sbctl` is not in the persistence list** | Ephemeral root wipes the Lanzaboote signing keys on the first reboot → `nixos-rebuild boot` fails with `Failed to read public key from /var/lib/sbctl/keys/db/db.pem` and new generations can't be signed. It worked in the VM only because the keys were re-copied from the installer every time. Also back them up off-machine. |
-| 2 | **No UKI generation limit** (`boot.lanzaboote.configurationLimit` is `null`) | ESP is 512 MB, each UKI ≈ 100–150 MB → after ~4 generations the ESP fills up. Set `configurationLimit = 10` (or similar). |
+| 2 | ~~No UKI generation limit~~ — **fixed**: `boot.lanzaboote.configurationLimit = 3` | Without it every system generation in `/nix/var/nix/profiles` gets a UKI + kernel/initrd on the 512 MB ESP (one install with 27 profile gens filled ~160 MB; old gens are recreated by Lanzaboote install). |
 
 ## systemd-homed caveats
 

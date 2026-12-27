@@ -1,4 +1,4 @@
-{ config, lib, pkgs, hmActivation, zenBrowser, heliumBrowser, llmAgents, ... }:
+{ config, lib, pkgs, hmActivation, zenBrowser, heliumBrowser, llmAgents, helixOverlay, ... }:
 
 {
   boot = {
@@ -9,6 +9,8 @@
     lanzaboote = {
       enable = true;
       pkiBundle = "/var/lib/sbctl";
+      # see CAVEATS: without this the ESP accumulates a UKI + initrd per gen
+      configurationLimit = 3;
     };
     # Boot splash (mikuboot plymouth theme)
     plymouth = {
@@ -92,6 +94,8 @@
 
   hardware.graphics.enable = true;
   hardware.enableRedistributableFirmware = true;   # iwlwifi / i915 / ... firmware
+  hardware.bluetooth.enable = true;                # CF-FV1 has bluetooth; /var/lib/bluetooth is persisted
+  services.gnome.sushi.enable = true;               # Nautilus previewer (org.gnome.NautilusPreviewer)
   zramSwap.enable = true;
 
   # Tailscale — state lives in /persist/var/lib/tailscale (see impermanence.nix)
@@ -126,7 +130,7 @@
   # NixOS sessions live in the displayManager sessionData store dir, and the
   # homed user isn't in /etc/passwd — patch user discovery to read userdb
   # (userdbctl) and link the session dirs into /usr/share for the greeter.
-  nixpkgs.overlays = [ (import ./overlay.nix { inherit lib; }) ];
+  nixpkgs.overlays = [ helixOverlay (import ./overlay.nix { inherit lib; }) ];
   systemd.tmpfiles.rules = [
     "d /usr/share 0755 root root -"
     "L+ /usr/share/wayland-sessions - - - - ${config.services.displayManager.sessionData.desktops}/share/wayland-sessions"

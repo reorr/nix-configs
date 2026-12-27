@@ -69,11 +69,21 @@
       url = "github:oxcl/nix-flake-helium-browser";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # helix from main: nixpkgs' 25.07.1 lacks the system light/dark theme
+    helix = {
+      url = "github:helix-editor/helix";
+    };
   };
 
-  outputs = inputs@{ self, nix-darwin, nixpkgs, home-manager, nix-homebrew, homebrew-bundle, homebrew-core, homebrew-cask, llm-agents, disko, lanzaboote, mandara, impermanence, mikuboot, zen-browser, helium-browser }:
+  outputs = inputs@{ self, nix-darwin, nixpkgs, home-manager, nix-homebrew, homebrew-bundle, homebrew-core, homebrew-cask, llm-agents, disko, lanzaboote, mandara, impermanence, mikuboot, zen-browser, helium-browser, helix }:
   let
     darwin_ARM = "aarch64-darwin";
+
+    # helix from its main branch, shared by darwin and giri (overlay so both
+    # package sets get it as pkgs.helix)
+    helixOverlay = final: prev: {
+      helix = helix.packages.${prev.stdenv.hostPlatform.system}.default;
+    };
 
     configuration = { pkgs, ... }: {
       # List packages installed in system profile. To search by name, run:
@@ -84,6 +94,8 @@
 
       # claude-code, antigravity-cli, opencode2 are unfree upstream binaries.
       nixpkgs.config.allowUnfree = true;
+
+      nixpkgs.overlays = [ helixOverlay ];
 
       # Necessary for using flakes on this system.
       nix.settings.experimental-features = "nix-command flakes";
@@ -107,7 +119,10 @@
     giriPkgs = import nixpkgs {
       system = "x86_64-linux";
       config.allowUnfree = true;  # google-chrome, claude-code, ...
-      overlays = [ (import ./hosts/giri/overlay.nix { inherit (nixpkgs) lib; }) ];
+      overlays = [
+        helixOverlay
+        (import ./hosts/giri/overlay.nix { inherit (nixpkgs) lib; })
+      ];
     };
     giriHm = home-manager.lib.homeManagerConfiguration {
       pkgs = giriPkgs;
@@ -144,6 +159,7 @@
         zenBrowser = zen-browser.packages.x86_64-linux.default;
         heliumBrowser = helium-browser.packages.x86_64-linux.default;
         llmAgents = llm-agents.packages.x86_64-linux;
+        inherit helixOverlay;
       };
       modules = [
         ./hosts/giri/default.nix
