@@ -41,7 +41,7 @@
       }
       // VM (virtio-gpu) testing output
       output "Virtual-1" {
-          mode "2160x1440@60"
+          mode "2160x1440@60.007"
           scale 1.25
       }
     '';
