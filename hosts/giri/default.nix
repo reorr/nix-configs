@@ -1,4 +1,4 @@
-{ config, lib, pkgs, ... }:
+{ config, lib, pkgs, hmActivation, ... }:
 
 {
   boot = {
@@ -17,7 +17,7 @@
       themePackages = [ pkgs.mikuboot ];
     };
     # VM testing: gives the virtio-gpu output a 2160x1440 (3:2) mode
-    kernelParams = [ "video=Virtual-1:2160x1440@60" ];
+    kernelParams = [ "console=tty0" "video=Virtual-1:2160x1440@60" ];
     initrd.availableKernelModules = [
       "nvme" "nvme_core" "sd_mod" "sr_mod"        # internal NVMe
       "virtio_pci" "virtio_blk" "virtio_scsi" "virtio_net" # VM testing
@@ -41,27 +41,49 @@
     };
   };
 
+
   networking.hostName = "giri";
   networking.networkmanager.enable = true;
 
   hardware.graphics.enable = true;
   zramSwap.enable = true;
 
-  # Seamless graphical boot: greetd starts the niri session once per boot (no
-  # password prompt); after logout it falls back to tuigreet.
+  # greetd + tuigreet: type the password once, then the niri session starts
+  # automatically.
   services.greetd = {
     enable = true;
     useTextGreeter = true;
-    settings = {
-      initial_session = {
-        command = "${config.programs.niri.package}/bin/niri-session";
-        user = "imo";
-      };
-      default_session = {
-        command = "${pkgs.tuigreet}/bin/tuigreet --time --remember --cmd niri-session";
-        user = "greeter";
-      };
+    settings.default_session = {
+      command = "${pkgs.tuigreet}/bin/tuigreet --time --remember --cmd niri-session";
+      user = "greeter";
     };
+  };
+
+  # systemd-homed: encrypted, resizable home area (LUKS2 image at /home/imo.home)
+  # unlocked by the login password. The user is created on first boot by the
+  # homed firstboot prompt (see runbook); this adds the groups/shell afterwards.
+  services.homed = {
+    enable = true;
+    settings.Home = {
+      DefaultStorage = "luks";
+      DefaultFileSystemType = "btrfs";
+    };
+  };
+
+  services.userdbd.silenceHighSystemUsers = true;
+
+  systemd.services.homed-user-setup = {
+    description = "Configure the systemd-homed user (groups, shell)";
+    wantedBy = [ "multi-user.target" ];
+    after = [ "systemd-homed.service" ];
+    serviceConfig = { Type = "oneshot"; RemainAfterExit = true; };
+    script = ''
+      if homectl inspect imo >/dev/null 2>&1; then
+        homectl update imo --offline \
+          --member-of=wheel,networkmanager,video,audio,docker \
+          --shell=/run/current-system/sw/bin/zsh 2>/dev/null || true
+      fi
+    '';
   };
 
   # Compositor + shell
@@ -79,18 +101,28 @@
     pulse.enable = true;
   };
 
+  # Home Manager (standalone) — the homed home only exists while logged in, so
+  # activate it from a systemd user service at login.
+  systemd.user.services.home-manager = {
+    description = "Home Manager environment for imo";
+    wantedBy = [ "default.target" ];
+    path = [ config.nix.package pkgs.bash pkgs.coreutils ];
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = "yes";
+    };
+    script = ''
+      ${hmActivation}/activate
+      systemctl --user daemon-reload || true
+      systemctl --user try-reload-or-restart mandara.service || true
+    '';
+  };
+
   # zsh as login shell (home-manager configures it)
   programs.zsh.enable = true;
 
   # ghostty config asks for "Maple Mono NF"
   fonts.packages = [ pkgs.maple-mono.NF ];
-
-  users.users.imo = {
-    isNormalUser = true;
-    extraGroups = [ "wheel" "networkmanager" "video" "audio" ];
-    shell = pkgs.zsh;
-    initialPassword = "test";
-  };
 
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
   system.stateVersion = "25.11";

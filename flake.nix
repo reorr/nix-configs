@@ -83,6 +83,21 @@
       # The platform the configuration will be used on.
       # nixpkgs.hostPlatform = "aarch64-darwin";
     };
+
+    # Home Manager as a standalone config for giri (systemd-homed owns the user,
+    # so the HM NixOS module — which writes users.users.imo — is not used).
+    giriPkgs = nixpkgs.legacyPackages.x86_64-linux;
+    giriHm = home-manager.lib.homeManagerConfiguration {
+      pkgs = giriPkgs;
+      modules = [
+        ./modules/home/linux.nix
+        mandara.homeManagerModules.default
+        {
+          home.username = "imo";
+          home.homeDirectory = "/home/imo";
+        }
+      ];
+    };
   in
   {
     darwinConfigurations."wono" = nix-darwin.lib.darwinSystem {
@@ -102,6 +117,7 @@
 
     nixosConfigurations."giri" = nixpkgs.lib.nixosSystem {
       system = "x86_64-linux";
+      specialArgs = { hmActivation = giriHm.activationPackage; };
       modules = [
         ./hosts/giri/default.nix
         ./hosts/giri/disko.nix
@@ -111,15 +127,9 @@
         mandara.nixosModules.default
         impermanence.nixosModules.impermanence
         mikuboot.nixosModules.default
-        home-manager.nixosModules.home-manager
-        {
-          home-manager.useGlobalPkgs = true;
-          home-manager.useUserPackages = true;
-          home-manager.backupFileExtension = "hm-backup";
-          home-manager.sharedModules = [ mandara.homeManagerModules.default ];
-          home-manager.users.imo = import ./modules/home/linux.nix;
-        }
       ];
     };
+
+    homeConfigurations."imo" = giriHm;
   };
 }

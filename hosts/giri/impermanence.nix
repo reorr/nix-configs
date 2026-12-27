@@ -75,5 +75,4 @@ in
     "d /persist/var/lib/docker 0710 root root -"
   ];
 
-  users.users.imo.extraGroups = [ "docker" ];
 }
