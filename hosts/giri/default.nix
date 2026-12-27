@@ -16,10 +16,20 @@
       theme = "mikuboot";
       themePackages = [ pkgs.mikuboot ];
     };
-    # VM testing: gives the virtio-gpu output a 2160x1440 (3:2) mode
-    kernelParams = [ "console=tty0" "video=Virtual-1:2160x1440@60" ];
+    # `quiet` (NixOS plymouth only adds `splash`) + KMS in initrd so Plymouth
+    # owns the screen at native resolution from the start (no console text).
+    # VM testing: video=Virtual-1 gives the virtio-gpu output a 2160x1440 mode
+    kernelParams = [
+      "console=tty0"
+      "video=Virtual-1:2160x1440@60"
+      "quiet" "systemd.show_status=false"
+      "rd.udev.log_level=0" "vt.global_cursor_default=0"
+    ];
+    # NixOS appends loglevel= from this (default 4) — 0 = no kernel chatter
+    consoleLogLevel = 0;
     initrd.availableKernelModules = [
       "nvme" "nvme_core" "sd_mod" "sr_mod"        # internal NVMe
+      "i915" "virtio_gpu"                          # KMS for plymouth (GPU modeset early)
       "virtio_pci" "virtio_blk" "virtio_scsi" "virtio_net" # VM testing
       "xhci_pci" "usbhid" "usb_storage" "uas"      # USB (recovery, install USB)
     ];
@@ -46,7 +56,15 @@
   networking.networkmanager.enable = true;
 
   hardware.graphics.enable = true;
+  hardware.enableRedistributableFirmware = true;   # iwlwifi / i915 / ... firmware
   zramSwap.enable = true;
+
+  # Tailscale — state lives in /persist/var/lib/tailscale (see impermanence.nix)
+  services.tailscale = {
+    enable = true;
+    useRoutingFeatures = "client";
+    openFirewall = true;   # udp/41641 for direct connections
+  };
 
   # greetd + tuigreet: type the password once, then the niri session starts
   # automatically.

@@ -45,6 +45,7 @@ in
       "/var/lib/bluetooth"
       "/var/lib/AccountsService"
       "/var/lib/private"        # systemd DynamicUser state
+      "/var/lib/tailscale"      # tailscaled node key / state
       "/root/.ssh"
     ];
     files = [
