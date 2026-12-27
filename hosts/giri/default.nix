@@ -97,6 +97,12 @@
     "d /usr/share 0755 root root -"
     "L+ /usr/share/wayland-sessions - - - - ${config.services.displayManager.sessionData.desktops}/share/wayland-sessions"
     "L+ /usr/share/xsessions - - - - ${config.services.displayManager.sessionData.desktops}/share/xsessions"
+    # Airlock reads the greeter avatar/wallpaper from its own cache dirs
+    # (/var/cache is ephemeral, so link the repo images in at every boot)
+    "d /var/cache/astra-airlock/avatars 0755 greeter greeter -"
+    "L+ /var/cache/astra-airlock/avatars/imo - - - - ${../../dotfiles/avatar.jpg}"
+    "d /var/cache/astra-airlock/wallpapers 0755 greeter greeter -"
+    "L+ /var/cache/astra-airlock/wallpapers/imo - - - - ${../../dotfiles/bg.jpg}"
   ];
 
   # systemd-homed: encrypted, resizable home area (LUKS2 image at /home/imo.home)
@@ -155,6 +161,8 @@
       ${hmActivation}/activate
       systemctl --user daemon-reload || true
       systemctl --user try-reload-or-restart mandara.service || true
+      # first login: the wallpaper unit was just installed above — start it
+      systemctl --user start mandara-wallpaper.service || true
     '';
   };
 

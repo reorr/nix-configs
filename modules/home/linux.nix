@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ config, pkgs, ... }:
 
 {
   imports = [ ./common.nix ];
@@ -10,6 +10,30 @@
 
   home.file = {
     ".config/gtk-4.0/gtk.css".source = ../../dotfiles/gtk-4.0/gtk.css;
+    # user image (AccountsService / mandara lock / any .face consumer)
+    ".face".source = ../../dotfiles/avatar.jpg;
+    ".face.icon".source = ../../dotfiles/avatar.jpg;
+    # default desktop wallpaper (also shows up in mandara's picker)
+    "Pictures/Wallpapers/bg.jpg".source = ../../dotfiles/bg.jpg;
+  };
+
+  # Apply the repo wallpaper as mandara's current wallpaper at login. mandara
+  # persists the path in ~/.config/mandara/config.toml, so this is a one-time
+  # no-op afterwards; the retry covers mandara not being ready yet.
+  systemd.user.services.mandara-wallpaper = {
+    Unit = {
+      Description = "Set Mandara wallpaper to ~/Pictures/Wallpapers/bg.jpg";
+      After = [ "mandara.service" ];
+      PartOf = [ "mandara.service" ];
+    };
+    Install.WantedBy = [ "default.target" ];
+    Service = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+      ExecStart = "${pkgs.bash}/bin/bash -c 'for i in $(seq 1 30); do "
+        + "${config.programs.mandara.package}/bin/mandara msg wallpaper set "
+        + "\"$HOME/Pictures/Wallpapers/bg.jpg\" >/dev/null 2>&1 && exit 0; sleep 0.5; done; exit 1'";
+    };
   };
 
   wayland.windowManager.niri = {
