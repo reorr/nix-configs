@@ -17,13 +17,16 @@
     "Pictures/Wallpapers/bg.jpg".source = ../../dotfiles/bg.jpg;
   };
 
-  # Seed mandara's wallpaper with the repo image, but only when no wallpaper
-  # is configured yet (unset = "path": null in `mandara msg wallpaper
-  # current`). mandara persists the choice in ~/.config/mandara/config.toml
-  # and (with wallpaper.share_with_login) shares it to the greeter.
+  # Mandara defaults at login (only when unset — persisted in
+  # ~/.config/mandara/config.toml afterwards, so changes made in Studio stick):
+  # - wallpaper: seed with the repo image when "path" is null
+  # - apps.file_manager: set to nautilus. Studio's "Open folder" opens folders
+  #   via the portal's OpenURI, which xdg-desktop-portal 1.22 rejects for
+  #   file:// URIs ("Not handling file uri ..."); with a preferred file
+  #   manager configured mandara spawns it directly instead of the portal.
   systemd.user.services.mandara-wallpaper = {
     Unit = {
-      Description = "Seed Mandara wallpaper with ~/Pictures/Wallpapers/bg.jpg if unset";
+      Description = "Seed Mandara defaults (wallpaper, file manager) if unset";
       After = [ "mandara.service" ];
       PartOf = [ "mandara.service" ];
     };
@@ -31,16 +34,22 @@
     Service = {
       Type = "oneshot";
       RemainAfterExit = true;
-      ExecStart = "${pkgs.writeShellScript "mandara-default-wallpaper" ''
+      ExecStart = "${pkgs.writeShellScript "mandara-defaults" ''
         export PATH=${config.programs.mandara.package}/bin:$PATH
+        cur=""
         for _ in $(seq 1 30); do
-          cur=$(mandara msg wallpaper current 2>/dev/null) || { sleep 0.5; continue; }
-          case "$cur" in
-            *'"path": null'*) mandara msg wallpaper set "$HOME/Pictures/Wallpapers/bg.jpg" && exit 0 ;;
-            *) exit 0 ;;
-          esac
+          cur=$(mandara msg wallpaper current 2>/dev/null) && break
+          sleep 0.5
         done
-        exit 1
+        [ -n "$cur" ] || exit 1
+        case "$cur" in
+          *'"path": null'*) mandara msg wallpaper set "$HOME/Pictures/Wallpapers/bg.jpg" || true ;;
+        esac
+        fm=$(mandara msg --json config get /apps/file_manager 2>/dev/null || true)
+        case "$fm" in
+          *'"data":""'*) mandara msg config set /apps/file_manager nautilus || true ;;
+        esac
+        exit 0
       ''}";
     };
   };
