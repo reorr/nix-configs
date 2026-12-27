@@ -2,7 +2,7 @@
 
 niri + Mandara, Secure Boot (Lanzaboote), plain btrfs (no LUKS), ephemeral
 root (impermanence + btrfs rollback), **systemd-homed** encrypted home,
-greetd + tuigreet login, Plymouth (mikuboot).
+greetd + Airlock (Material 3 Quickshell design greeter) login, Plymouth (mikuboot).
 
 ## One-time setup after the first boot
 
@@ -18,7 +18,7 @@ homectl create imo \
   --member-of=wheel,networkmanager,video,audio,docker
 ```
 
-Then log in at the tuigreet prompt (username `imo` + the password you set).
+Then log in at the Airlock prompt (username `imo` + the password you set).
 
 ## How it fits together
 
@@ -29,8 +29,10 @@ Then log in at the tuigreet prompt (username `imo` + the password you set).
   `root-blank` is created right after install:
   `btrfs subvolume snapshot /btrfsmnt/root /btrfsmnt/root-blank`.
 - `hosts/giri/default.nix` — boot (Lanzaboote, plymouth + mikuboot, greetd +
-  tuigreet), systemd-homed, and a systemd **user** service that runs the
-  Home-Manager activation at login (the homed home only exists while logged in).
+  Airlock under cage), systemd-homed, and a systemd **user** service that runs
+  the Home-Manager activation at login (the homed home only exists while
+  logged in). `hosts/giri/patches/airlock-userdb.patch` teaches Airlock's user
+  discovery about userdb (homed users aren't in `/etc/passwd`).
 - `flake.nix` — Home Manager is a **standalone** `homeConfigurations."imo"`
   (not the NixOS `home-manager.users` module, which would add `users.users.imo`
   and clash with the homed account).

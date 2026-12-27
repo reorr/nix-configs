@@ -67,58 +67,36 @@
     openFirewall = true;   # udp/41641 for direct connections
   };
 
-  # greetd + tuigreet: type the password once, then the niri session starts
-  # automatically. Look & feel lives in /etc/tuigreet/config.toml below
-  # (tuigreet 0.11.x reads it automatically; hot-reloads on change).
+  # greetd + Airlock (Material 3 Quickshell greeter under cage). The greeter
+  # draws the login screen in its own tiny Wayland session; niri starts from
+  # the session picked after login (niri-session).
   services.greetd = {
     enable = true;
-    useTextGreeter = true;
-    settings.default_session = {
-      command = "${pkgs.tuigreet}/bin/tuigreet --cmd niri-session";
-      user = "greeter";
-    };
+    settings.default_session.user = "greeter";  # command is set by airlock module
   };
+  services.displayManager.airlock = {
+    enable = true;
+    syncDynamicScheme.enable = true;  # wheel can push the desktop theme to the greeter
+  };
+  users.users.greeter.extraGroups = [ "video" "input" ];  # DRM + input for cage
+  services.seatd.enable = true;  # libseat seat for cage (greeter has no logind session)
 
-  # Tuigreet theme (palette from the Omarchy theme: bg #101315, fg #cacccc,
-  # accent #798186, muted #4b4e55, selection #343d41).
-  environment.etc."tuigreet/config.toml".text = ''
-    [display]
-    show_time = true
-    time_format = "%a %d %b \u2014 %H:%M"
-    greeting = "giri"
-    show_title = true
-    custom_title = "login"
-    align_greeting = "center"
-
-    [remember]
-    username = true
-    session = true
-
-    [layout]
-    width = 56
-    window_padding = 2
-    container_padding = 2
-    prompt_padding = 1
-
-    [layout.widgets]
-    time_position = "top"
-    status_position = "bottom"
-
-    [theme]
-    container = "#101315"
-    border = "#798186"
-    text = "#cacccc"
-    time = "#798186"
-    title = "#a5aeb4"
-    greet = "#a5aeb4"
-    prompt = "#9fa5a9"
-    input = "#cacccc"
-    action = "#d9dbdc"
-    button = "#343d41"
-
-    [background]
-    kind = "none"
-  '';
+  # Airlock assumes Arch layouts: /usr/share/*-sessions and /etc/passwd. On
+  # NixOS sessions live in the displayManager sessionData store dir, and the
+  # homed user isn't in /etc/passwd — patch user discovery to read userdb
+  # (userdbctl) and link the session dirs into /usr/share for the greeter.
+  nixpkgs.overlays = [
+    (final: prev: {
+      airlock = prev.airlock.overrideAttrs (old: {
+        patches = (old.patches or [ ]) ++ [ ./patches/airlock-userdb.patch ];
+      });
+    })
+  ];
+  systemd.tmpfiles.rules = [
+    "d /usr/share 0755 root root -"
+    "L+ /usr/share/wayland-sessions - - - - ${config.services.displayManager.sessionData.desktops}/share/wayland-sessions"
+    "L+ /usr/share/xsessions - - - - ${config.services.displayManager.sessionData.desktops}/share/xsessions"
+  ];
 
   # systemd-homed: encrypted, resizable home area (LUKS2 image at /home/imo.home)
   # unlocked by the login password. The user is created on first boot by the
