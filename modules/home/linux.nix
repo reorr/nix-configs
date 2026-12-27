@@ -39,6 +39,11 @@
       output "eDP-1" {
           scale 1.25
       }
+      // VM (virtio-gpu) testing output
+      output "Virtual-1" {
+          mode "2160x1440@60"
+          scale 1.25
+      }
     '';
   };
 

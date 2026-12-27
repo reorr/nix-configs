@@ -13,6 +13,8 @@
     # systemd stage-1 is mandatory on this nixpkgs; TPM2 unlock needs the
     # cryptsetup TPM2 token in the initrd.
     initrd.systemd.tpm2.enable = true;
+    # VM testing: gives the virtio-gpu output a 2160x1440 (3:2) mode
+    kernelParams = [ "video=Virtual-1:2160x1440@60" ];
     initrd.availableKernelModules = [
       "tpm_tis"
       "nvme" "nvme_core" "sd_mod" "sr_mod"        # internal NVMe
