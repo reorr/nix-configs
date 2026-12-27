@@ -102,7 +102,9 @@
     "d /var/cache/astra-airlock/avatars 0755 greeter greeter -"
     "L+ /var/cache/astra-airlock/avatars/imo - - - - ${../../dotfiles/avatar.jpg}"
     "d /var/cache/astra-airlock/wallpapers 0755 greeter greeter -"
-    "L+ /var/cache/astra-airlock/wallpapers/imo - - - - ${../../dotfiles/bg.jpg}"
+    # follow mandara's shared wallpaper (wallpaper.share_with_login=true in
+    # mandara's config -> /var/lib/mandara-login/wallpapers/<user>.jpg)
+    "L+ /var/cache/astra-airlock/wallpapers/imo - - - - /var/lib/mandara-login/wallpapers/imo.jpg"
   ];
 
   # systemd-homed: encrypted, resizable home area (LUKS2 image at /home/imo.home)

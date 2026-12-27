@@ -46,6 +46,11 @@ in
       "/var/lib/AccountsService"
       "/var/lib/private"        # systemd DynamicUser state
       "/var/lib/tailscale"      # tailscaled node key / state
+      # mandara.share_with_login writes the current wallpaper here as
+      # <user>.jpg (sticky 1777) so the greeter can show it before /home is
+      # unlocked
+      { directory = "/var/lib/mandara-login"; user = "root"; group = "root"; mode = "0755"; }
+      { directory = "/var/lib/mandara-login/wallpapers"; user = "root"; group = "root"; mode = "1777"; }
       "/root/.ssh"
     ];
     files = [

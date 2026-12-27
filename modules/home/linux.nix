@@ -17,12 +17,13 @@
     "Pictures/Wallpapers/bg.jpg".source = ../../dotfiles/bg.jpg;
   };
 
-  # Apply the repo wallpaper as mandara's current wallpaper at login. mandara
-  # persists the path in ~/.config/mandara/config.toml, so this is a one-time
-  # no-op afterwards; the retry covers mandara not being ready yet.
+  # Seed mandara's wallpaper with the repo image, but only when no wallpaper
+  # is configured yet (unset = "path": null in `mandara msg wallpaper
+  # current`). mandara persists the choice in ~/.config/mandara/config.toml
+  # and (with wallpaper.share_with_login) shares it to the greeter.
   systemd.user.services.mandara-wallpaper = {
     Unit = {
-      Description = "Set Mandara wallpaper to ~/Pictures/Wallpapers/bg.jpg";
+      Description = "Seed Mandara wallpaper with ~/Pictures/Wallpapers/bg.jpg if unset";
       After = [ "mandara.service" ];
       PartOf = [ "mandara.service" ];
     };
@@ -30,9 +31,17 @@
     Service = {
       Type = "oneshot";
       RemainAfterExit = true;
-      ExecStart = "${pkgs.bash}/bin/bash -c 'for i in $(seq 1 30); do "
-        + "${config.programs.mandara.package}/bin/mandara msg wallpaper set "
-        + "\"$HOME/Pictures/Wallpapers/bg.jpg\" >/dev/null 2>&1 && exit 0; sleep 0.5; done; exit 1'";
+      ExecStart = "${pkgs.writeShellScript "mandara-default-wallpaper" ''
+        export PATH=${config.programs.mandara.package}/bin:$PATH
+        for _ in $(seq 1 30); do
+          cur=$(mandara msg wallpaper current 2>/dev/null) || { sleep 0.5; continue; }
+          case "$cur" in
+            *'"path": null'*) mandara msg wallpaper set "$HOME/Pictures/Wallpapers/bg.jpg" && exit 0 ;;
+            *) exit 0 ;;
+          esac
+        done
+        exit 1
+      ''}";
     };
   };
 
