@@ -58,9 +58,16 @@
     pulse.enable = true;
   };
 
+  # zsh as login shell (home-manager configures it)
+  programs.zsh.enable = true;
+
+  # ghostty config asks for "Maple Mono NF"
+  fonts.packages = [ pkgs.maple-mono.NF ];
+
   users.users.imo = {
     isNormalUser = true;
     extraGroups = [ "wheel" "networkmanager" "video" "audio" ];
+    shell = pkgs.zsh;
     initialPassword = "test";
   };
 

@@ -1,7 +1,16 @@
-{ ... }:
+{ pkgs, ... }:
 
 {
+  imports = [ ./common.nix ];
+
   home.stateVersion = "25.11";
+
+  # zshrc calls `mise activate zsh` (macOS gets it from brew).
+  home.packages = with pkgs; [ mise ];
+
+  home.file = {
+    ".config/gtk-4.0/gtk.css".source = ../../dotfiles/gtk-4.0/gtk.css;
+  };
 
   wayland.windowManager.niri = {
     enable = true;
