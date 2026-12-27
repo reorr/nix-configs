@@ -34,6 +34,7 @@ Updated: end of VM validation phase. **Real-machine install not started yet**
 | `7edb55a` | Default apps (loupe/papers/mpv), browsers (zen/helium/chrome), zed, llm-agents (pi + opencode) |
 | `0d12a4b` | Share CLI basics + dev toolchain with darwin; **helix from main** via overlay; bluetooth, sushi, `lanzaboote.configurationLimit = 3` |
 | `906d036` | gsettings/dconf/schemas so Mandara `theme.sync_system` drives the portal color-scheme |
+| `6d01283` | Refactor: share llm-agent harness set between darwin and giri (`llmHarnesses` = `pi` + `opencode2`; darwin drops claude-code/antigravity-cli/amp/t3code/t3code-desktop). **Not yet VM-verified.** |
 
 ## Verified working in the VM (final state, `906d036`)
 

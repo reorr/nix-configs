@@ -45,6 +45,9 @@ nixpkgs follows so the binary cache matches), `zen-browser`
   (`nixpkgs.overlays = [ helixOverlay ]`), so `pkgs.helix` = helix main everywhere
   (nixpkgs 25.07.1 lacks system light/dark theme; helix main version reports
   `25.07.1 (ffcec2ed)`).
+- `llmHarnesses = system: with llm-agents.packages.${system}; [ pi opencode2 ];`
+  — the shared LLM-agent harness set, used by **both** wono (darwin) and giri
+  (`++ llmHarnesses <system>` on each side).
 - `giriPkgs = import nixpkgs { system = "x86_64-linux"; config.allowUnfree = true;
   overlays = [ helixOverlay (import ./hosts/giri/overlay.nix { inherit (nixpkgs) lib; }) ]; }`
 - `giriHm = home-manager.lib.homeManagerConfiguration { pkgs = giriPkgs;
@@ -54,7 +57,7 @@ nixpkgs follows so the binary cache matches), `zen-browser`
 - `nixosConfigurations."giri"` — modules: `hosts/giri/{default,disko,impermanence}.nix`,
   disko, lanzaboote, mandara, impermanence, mikuboot NixOS modules.
   `specialArgs = { hmActivation = giriHm.activationPackage; zenBrowser;
-  heliumBrowser; llmAgents = llm-agents.packages.x86_64-linux; helixOverlay; }`.
+  heliumBrowser; llmHarnesses = llmHarnesses "x86_64-linux"; helixOverlay; }`.
 - `homeConfigurations."imo" = giriHm;` (lets you `home-manager switch --flake .#imo`).
 
 ### ⚠ Why Home-Manager is **standalone**, not the NixOS module
@@ -89,7 +92,7 @@ and it activates HM at boot when the homed home isn't unlocked. Therefore:
 | GNOME preview | `services.gnome.sushi.enable = true` |
 | nixpkgs | `nixpkgs.config.allowUnfree = true` (google-chrome, llm-agents) |
 | nix | `nix.settings = { experimental-features = [nix-command flakes]; extra-substituters = [cache.numtide.com]; extra-trusted-public-keys = [...]; }` |
-| systemPackages | sbctl, ghostty, nautilus, glib, gsettings-desktop-schemas, loupe, papers, mpv, google-chrome, zed-editor, `zenBrowser`, `heliumBrowser`, llmAgents: `pi`, `opencode2` |
+| systemPackages | sbctl, ghostty, nautilus, glib, gsettings-desktop-schemas, loupe, papers, mpv, google-chrome, zed-editor, `zenBrowser`, `heliumBrowser`, llmHarnesses: `pi`, `opencode2` |
 | xdg defaults | `xdg.mime.defaultApplications`: `inode/directory`→Nautilus, `image/*`→Loupe, `application/pdf`→Papers, `video/*`→mpv, `text/html` + `x-scheme-handler/{http,https,about,unknown}`→`zen-beta.desktop` |
 | fonts | `fonts.packages = [ maple-mono.NF ]`; `programs.zsh.enable` |
 | state | `system.stateVersion = "25.11"` |
@@ -217,8 +220,7 @@ old NTFS "Data" partition!):
 ## Darwin (`wono`) side
 
 - `flake.nix` `configuration` module: `environment.systemPackages = [ pkgs.vim
-  pkgs.omniwm ] ++ (with llm-agents.packages.${darwin_ARM}; [ claude-code
-  antigravity-cli opencode2 pi amp t3code t3code-desktop ])`,
+  pkgs.omniwm ] ++ llmHarnesses darwin_ARM` (the shared `pi` + `opencode2` set),
   `nixpkgs.config.allowUnfree = true`, `nixpkgs.overlays = [ helixOverlay ]`.
 - `hosts/wono/default.nix`: macOS defaults, sketchybar, launchd redis, homebrew
   brews/casks.
