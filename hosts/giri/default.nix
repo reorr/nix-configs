@@ -15,8 +15,9 @@
     initrd.systemd.tpm2.enable = true;
     initrd.availableKernelModules = [
       "tpm_tis"
-      "nvme" "nvme_core" "sd_mod" "sr_mod"   # internal NVMe
-      "xhci_pci" "usbhid" "usb_storage" "uas" # USB (recovery, install USB)
+      "nvme" "nvme_core" "sd_mod" "sr_mod"        # internal NVMe
+      "virtio_pci" "virtio_blk" "virtio_scsi" "virtio_net" # VM testing
+      "xhci_pci" "usbhid" "usb_storage" "uas"      # USB (recovery, install USB)
     ];
   };
 
