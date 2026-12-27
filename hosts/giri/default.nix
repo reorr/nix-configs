@@ -16,8 +16,10 @@
       theme = "mikuboot";
       themePackages = [ pkgs.mikuboot ];
     };
-    # `quiet` (NixOS plymouth only adds `splash`) + KMS in initrd so Plymouth
-    # owns the screen at native resolution from the start (no console text).
+    # `quiet` (NixOS plymouth only adds `splash`), so no kernel text before
+    # the splash. Do NOT load a GPU driver in the initrd: plymouth then renders
+    # in DRM mode on the CPU (boot ~2.5x slower) and in VMs doesn't release the
+    # screen back to the greeter. The EFI framebuffer is fine.
     # VM testing: video=Virtual-1 gives the virtio-gpu output a 2160x1440 mode
     kernelParams = [
       "console=tty0"
@@ -29,7 +31,6 @@
     consoleLogLevel = 0;
     initrd.availableKernelModules = [
       "nvme" "nvme_core" "sd_mod" "sr_mod"        # internal NVMe
-      "i915" "virtio_gpu"                          # KMS for plymouth (GPU modeset early)
       "virtio_pci" "virtio_blk" "virtio_scsi" "virtio_net" # VM testing
       "xhci_pci" "usbhid" "usb_storage" "uas"      # USB (recovery, install USB)
     ];
@@ -67,15 +68,57 @@
   };
 
   # greetd + tuigreet: type the password once, then the niri session starts
-  # automatically.
+  # automatically. Look & feel lives in /etc/tuigreet/config.toml below
+  # (tuigreet 0.11.x reads it automatically; hot-reloads on change).
   services.greetd = {
     enable = true;
     useTextGreeter = true;
     settings.default_session = {
-      command = "${pkgs.tuigreet}/bin/tuigreet --time --remember --cmd niri-session";
+      command = "${pkgs.tuigreet}/bin/tuigreet --cmd niri-session";
       user = "greeter";
     };
   };
+
+  # Tuigreet theme (palette from the Omarchy theme: bg #101315, fg #cacccc,
+  # accent #798186, muted #4b4e55, selection #343d41).
+  environment.etc."tuigreet/config.toml".text = ''
+    [display]
+    show_time = true
+    time_format = "%a %d %b \u2014 %H:%M"
+    greeting = "giri"
+    show_title = true
+    custom_title = "login"
+    align_greeting = "center"
+
+    [remember]
+    username = true
+    session = true
+
+    [layout]
+    width = 56
+    window_padding = 2
+    container_padding = 2
+    prompt_padding = 1
+
+    [layout.widgets]
+    time_position = "top"
+    status_position = "bottom"
+
+    [theme]
+    container = "#101315"
+    border = "#798186"
+    text = "#cacccc"
+    time = "#798186"
+    title = "#a5aeb4"
+    greet = "#a5aeb4"
+    prompt = "#9fa5a9"
+    input = "#cacccc"
+    action = "#d9dbdc"
+    button = "#343d41"
+
+    [background]
+    kind = "none"
+  '';
 
   # systemd-homed: encrypted, resizable home area (LUKS2 image at /home/imo.home)
   # unlocked by the login password. The user is created on first boot by the
