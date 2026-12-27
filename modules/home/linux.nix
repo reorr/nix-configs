@@ -15,6 +15,10 @@
     ".face.icon".source = ../../dotfiles/avatar.jpg;
     # default desktop wallpaper (also shows up in mandara's picker)
     "Pictures/Wallpapers/bg.jpg".source = ../../dotfiles/bg.jpg;
+    # llm-agents.nix ships opencode v2 as `opencode2`; expose it as `opencode`
+    # (same trick as on darwin)
+    ".local/bin/opencode".source = config.lib.file.mkOutOfStoreSymlink
+      "/run/current-system/sw/bin/opencode2";
   };
 
   # Mandara defaults at login (only when unset — persisted in

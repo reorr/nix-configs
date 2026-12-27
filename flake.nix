@@ -1,6 +1,13 @@
 {
   description = "wono (MacBook Air M3) — nix-darwin + home-manager + homebrew; giri (Panasonic CF-FV1) — NixOS";
 
+  # Binary cache for llm-agents.nix (claude-code, pi, opencode2, ...) — see
+  # https://github.com/numtide/llm-agents.nix#binary-cache
+  nixConfig = {
+    extra-substituters = [ "https://cache.numtide.com" ];
+    extra-trusted-public-keys = [ "niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g=" ];
+  };
+
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
     nix-darwin = {
@@ -26,9 +33,10 @@
       url = "github:homebrew/homebrew-cask";
       flake = false;
     };
+    # No `inputs.nixpkgs.follows`: llm-agents.nix's prebuilt binaries come from
+    # the Numtide cache only when built against its own pinned nixpkgs.
     llm-agents = {
       url = "github:numtide/llm-agents.nix";
-      inputs.nixpkgs.follows = "nixpkgs";
     };
     # --- giri (NixOS, x86_64-linux) ---
     disko = {
@@ -51,9 +59,19 @@
       url = "gitlab:evysgarden/mikuboot";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # Browsers (not in nixpkgs yet)
+    zen-browser = {
+      url = "github:0xc000022070/zen-browser-flake";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.home-manager.follows = "home-manager";
+    };
+    helium-browser = {
+      url = "github:oxcl/nix-flake-helium-browser";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
-  outputs = inputs@{ self, nix-darwin, nixpkgs, home-manager, nix-homebrew, homebrew-bundle, homebrew-core, homebrew-cask, llm-agents, disko, lanzaboote, mandara, impermanence, mikuboot }:
+  outputs = inputs@{ self, nix-darwin, nixpkgs, home-manager, nix-homebrew, homebrew-bundle, homebrew-core, homebrew-cask, llm-agents, disko, lanzaboote, mandara, impermanence, mikuboot, zen-browser, helium-browser }:
   let
     darwin_ARM = "aarch64-darwin";
 
@@ -88,6 +106,7 @@
     # so the HM NixOS module — which writes users.users.imo — is not used).
     giriPkgs = import nixpkgs {
       system = "x86_64-linux";
+      config.allowUnfree = true;  # google-chrome, claude-code, ...
       overlays = [ (import ./hosts/giri/overlay.nix { inherit (nixpkgs) lib; }) ];
     };
     giriHm = home-manager.lib.homeManagerConfiguration {
@@ -120,7 +139,12 @@
 
     nixosConfigurations."giri" = nixpkgs.lib.nixosSystem {
       system = "x86_64-linux";
-      specialArgs = { hmActivation = giriHm.activationPackage; };
+      specialArgs = {
+        hmActivation = giriHm.activationPackage;
+        zenBrowser = zen-browser.packages.x86_64-linux.default;
+        heliumBrowser = helium-browser.packages.x86_64-linux.default;
+        llmAgents = llm-agents.packages.x86_64-linux;
+      };
       modules = [
         ./hosts/giri/default.nix
         ./hosts/giri/disko.nix

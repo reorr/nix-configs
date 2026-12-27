@@ -1,4 +1,4 @@
-{ config, lib, pkgs, hmActivation, ... }:
+{ config, lib, pkgs, hmActivation, zenBrowser, heliumBrowser, llmAgents, ... }:
 
 {
   boot = {
@@ -36,13 +36,44 @@
     ];
   };
 
-  environment.systemPackages = with pkgs; [
-    sbctl
-    ghostty
-    # file manager: answers org.freedesktop.FileManager1 (mandara "Open
-    # folder" / "Show in folder") and registers the inode/directory handler
-    nautilus
-  ];
+  nixpkgs.config.allowUnfree = true;  # google-chrome, claude-code, ...
+
+  environment.systemPackages =
+    (with pkgs; [
+      sbctl
+      ghostty
+      # file manager: answers org.freedesktop.FileManager1 (mandara "Open
+      # folder" / "Show in folder") and registers the inode/directory handler
+      nautilus
+      # default apps
+      loupe          # image viewer
+      papers         # PDF viewer (GNOME Papers)
+      mpv            # video player
+      google-chrome
+      zed-editor     # IDE
+    ])
+    ++ [
+      zenBrowser       # Zen Browser (flake)
+      heliumBrowser    # Helium Browser (flake)
+    ]
+    # LLM agent harnesses (llm-agents.nix): pi + opencode (v2, as on darwin)
+    ++ (with llmAgents; [
+      pi
+      opencode2
+    ]);
+
+  # Default applications (mimeapps.list in /etc/xdg)
+  xdg.mime.defaultApplications = {
+    "inode/directory" = "org.gnome.Nautilus.desktop";
+    "image/*" = "org.gnome.Loupe.desktop";
+    "application/pdf" = "org.gnome.Papers.desktop";
+    "video/*" = "mpv.desktop";
+    "text/html" = "zen-beta.desktop";
+    "x-scheme-handler/http" = "zen-beta.desktop";
+    "x-scheme-handler/https" = "zen-beta.desktop";
+    "x-scheme-handler/about" = "zen-beta.desktop";
+    "x-scheme-handler/unknown" = "zen-beta.desktop";
+  };
 
   time.timeZone = "Asia/Jakarta";
 
@@ -177,6 +208,11 @@
   # ghostty config asks for "Maple Mono NF"
   fonts.packages = [ pkgs.maple-mono.NF ];
 
-  nix.settings.experimental-features = [ "nix-command" "flakes" ];
+  nix.settings = {
+    experimental-features = [ "nix-command" "flakes" ];
+    # llm-agents.nix binary cache
+    extra-substituters = [ "https://cache.numtide.com" ];
+    extra-trusted-public-keys = [ "niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g=" ];
+  };
   system.stateVersion = "25.11";
 }
