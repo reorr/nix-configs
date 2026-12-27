@@ -1,0 +1,115 @@
+# STATE — where things stand
+
+Updated: end of VM validation phase. **Real-machine install not started yet**
+(user has the USB ready; runbook in `RUNBOOK-REAL-INSTALL.md`).
+
+## Branch map
+
+- `main` — original darwin (`wono`) config.
+- `nixos` — adds `nixosConfigurations.giri` + shared home-manager split. This is
+  the branch to build/install from.
+- `nixos-docs` — `nixos` + this `docs/` directory.
+
+## Commits on `nixos` (oldest → newest, all verified in the VM unless noted)
+
+| Commit | What |
+|---|---|
+| `cc35f29` | NixOS host `giri` (disko, lanzaboote, impermanence, niri, mandara, homed…) |
+| `3224f3a` | Share home-manager config between darwin and linux (`modules/home/{common,darwin,linux}.nix`) |
+| `14b9ade` | Fix KDL comment syntax (`//`) in niri extraConfig |
+| `00c69cd` | Keep virtio initrd modules for VM testing |
+| `17f96d8` | Add VM virtio output mode (`video=…` + `output "Virtual-1"`) |
+| `17e62fe` | niri Virtual-1 exact refresh `2160x1440@60.007` |
+| `52d28c4` | Drop LUKS from disko (plain btrfs); greetd + Plymouth mikuboot seamless boot |
+| `12921fb` | systemd-homed encrypted home + greetd/tuigreet password login; HM standalone |
+| `31cc3ec` | `hosts/giri/CAVEATS.md` (design caveats, incl. two open config bugs) |
+| `ff8a717` | Quiet boot (`consoleLogLevel = 0`, etc.), Tailscale, `enableRedistributableFirmware` |
+| `48e32f1` | Rice tuigreet greeter (later replaced), revert i915/virtio_gpu in initrd |
+| `a77d1c1` | Replace tuigreet with **Airlock** (Quickshell M3 greeter) under cage |
+| `31f703d` | No console text flash on greeter↔session transitions (zshenv guard, greeter redirect, niri-session patch) |
+| `a746a2a` | Default avatar + wallpaper from `dotfiles/{avatar,bg}.jpg` |
+| `8dc55a1` | Mandara wallpaper ↔ greeter bridge; default wallpaper only when unset |
+| `6700376` | Install nautilus (`org.freedesktop.FileManager1`) |
+| `69707b3` | Make Mandara Studio "Open folder" work (`[apps] file_manager = nautilus`) |
+| `7edb55a` | Default apps (loupe/papers/mpv), browsers (zen/helium/chrome), zed, llm-agents (pi + opencode) |
+| `0d12a4b` | Share CLI basics + dev toolchain with darwin; **helix from main** via overlay; bluetooth, sushi, `lanzaboote.configurationLimit = 3` |
+| `906d036` | gsettings/dconf/schemas so Mandara `theme.sync_system` drives the portal color-scheme |
+
+## Verified working in the VM (final state, `906d036`)
+
+Boot (gl VM): Lanzaboote → Plymouth mikuboot (quiet, no console text) → **Airlock**
+greeter (avatar `imo` from repo, blurred wallpaper from mandara's shared
+`/var/lib/mandara-login/wallpapers/imo.jpg`, session picker "Niri") → password →
+**niri + Mandara** → Home-Manager activation via user service.
+
+Also verified:
+- systemd-homed unlocked by login password via PAM; SSH login works (unlocks home)
+- root login disabled; `wheel` sudo with password works
+- Docker (btrfs driver, `data-root=/persist/var/lib/docker`, survives reboot)
+- Impermanence: `/` resets from `root-blank` each boot
+- Tailscale: service active, state persisted `/persist/var/lib/tailscale`
+- Mandara: wallpaper set/persist, picker directory, `share_with_login`, Studio
+  "Open folder" → spawns nautilus via `[apps] file_manager`, `theme mode`
+  light/dark → gsettings `color-scheme` + portal `org.freedesktop.appearance`
+  (light → `v v u 2`, dark → `v v u 1`)
+- default apps via `xdg.mime.defaultApplications`: image/* → Loupe, pdf →
+  Papers, video/* → mpv, inode/directory → Nautilus, http/https/text/html → Zen
+- binaries: `git`, `hx` 25.07.1 (ffcec2ed, from helix main), `7z`/`7zz`, `zeditor`
+  (zed-editor), `zen-beta`, `helium`, `google-chrome`, `loupe`, `papers`, `mpv`,
+  `nautilus`, `sushi` (D-Bus `org.gnome.NautilusPreviewer`), `pi`, `opencode`
+  (symlink to `opencode2`), `direnv` (+ nix-direnv), `gcc`, `make`, `pkg-config`,
+  `bluetoothctl`, `gsettings`, `wl-copy`, `grim`/`slurp` NOT installed
+- darwin config still evaluates: `darwin-system-…drv` (`nix eval
+  .#darwinConfigurations.wono.system.drvPath`)
+
+Boot timings: VM ~6 s (kernel 0.5 + initrd 2.7 + userspace 2.7). Real hardware:
+firmware alone measured **17.2 s** (TPM log) + loader 1.4 s + kernel 11.5 s (incl.
+LUKS passphrase typing) + userspace 2.8 s = 32.9 s on the current Arch install.
+
+## Not done / next steps
+
+1. **Real-machine install** — see `RUNBOOK-REAL-INSTALL.md`. Pre-flight: back up
+   `/var/lib/sbctl`, check NTFS "Data" partition (wiped by disko), USB ready.
+2. **First boot user creation** — fresh installs should get the systemd-homed
+   first-boot wizard (`ConditionFirstBoot`), but in the VM it never prompted
+   (state pollution). `RUNBOOK-REAL-INSTALL.md` has the fallback (`homectl create`
+   from a root console with a temp root password). After creating, re-snapshot
+   `root-blank` without the temp password.
+3. Optional polish (not blocking):
+   - Remove VM artifacts from `hosts/giri/default.nix` after real install:
+     `video=Virtual-1:2160x1440@60` kernelParam, `virtio_*`/`sr_mod` initrd modules,
+     `output "Virtual-1"` in `modules/home/linux.nix`.
+   - Persist `/var/lib/sbctl` explicitly (currently it lives in `root-blank`
+     because it's there at snapshot time — works, but fragile; see `CAVEATS.md`).
+   - SOPS/sops-nix for secrets (user wants to learn it later).
+   - Mandara app-theme integrations (`[integrations] gtk4/ghostty = false` now):
+     to get mandara palette in GTK/ghostty, not just light/dark, enable in
+     Mandara and make `~/.config/gtk-4.0/gtk.css` a real file (not HM symlink).
+   - `tailscale up` authentication (interactive) on the real machine.
+   - `mise` tool config (`~/.config/mise/config.toml` on Arch has go/herdr/node/uv;
+     not in dotfiles).
+   - Firmware POST tuning in BIOS (Fast Boot, disable PXE etc.) — 17 s is the
+     boot floor.
+4. `nixos-docs` branch should be kept in sync when `nixos` changes (merge/rebase +
+   update these docs).
+
+## Useful commands
+
+```bash
+# eval / build giri toplevel (host is Arch, nix installed)
+cd ~/Projects/reorr/nix-configs
+nix build --extra-experimental-features 'nix-command flakes' \
+  --option extra-substituters https://cache.numtide.com \
+  --option extra-trusted-public-keys 'niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g=' \
+  '.#nixosConfigurations.giri.config.system.build.toplevel' --no-link --print-out-paths
+
+# eval darwin only (don't build)
+nix eval --extra-experimental-features 'nix-command flakes' --raw \
+  '.#darwinConfigurations.wono.system.drvPath'
+
+git push origin nixos nixos-docs
+```
+
+The numtide cache options are needed for `llm-agents` (pi, opencode2) to avoid
+compiling from source; also configured in the flake's `nixConfig` and
+`nix.settings` on giri.
