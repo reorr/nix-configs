@@ -90,7 +90,9 @@
       # End Nix
     '';
 
-    envExtra = ''. "$HOME/.cargo/env"'';
+    envExtra = ''
+      [[ -f "$HOME/.cargo/env" ]] && . "$HOME/.cargo/env"
+    '';
   };
 
   programs.starship = {

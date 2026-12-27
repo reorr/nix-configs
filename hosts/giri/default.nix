@@ -72,7 +72,14 @@
   # the session picked after login (niri-session).
   services.greetd = {
     enable = true;
-    settings.default_session.user = "greeter";  # command is set by airlock module
+    settings.default_session = {
+      user = "greeter";
+      # Same as the airlock module default, plus redirect: cage/wlroots log
+      # to stderr, which greetd connects to tty1 — without this you see
+      # console text flash before the greeter draws.
+      command = lib.mkForce
+        "${lib.getExe pkgs.cage} -s -- ${lib.getExe pkgs.airlock} >/dev/null 2>&1";
+    };
   };
   services.displayManager.airlock = {
     enable = true;
@@ -85,13 +92,7 @@
   # NixOS sessions live in the displayManager sessionData store dir, and the
   # homed user isn't in /etc/passwd — patch user discovery to read userdb
   # (userdbctl) and link the session dirs into /usr/share for the greeter.
-  nixpkgs.overlays = [
-    (final: prev: {
-      airlock = prev.airlock.overrideAttrs (old: {
-        patches = (old.patches or [ ]) ++ [ ./patches/airlock-userdb.patch ];
-      });
-    })
-  ];
+  nixpkgs.overlays = [ (import ./overlay.nix { inherit lib; }) ];
   systemd.tmpfiles.rules = [
     "d /usr/share 0755 root root -"
     "L+ /usr/share/wayland-sessions - - - - ${config.services.displayManager.sessionData.desktops}/share/wayland-sessions"

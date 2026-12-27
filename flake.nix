@@ -86,7 +86,10 @@
 
     # Home Manager as a standalone config for giri (systemd-homed owns the user,
     # so the HM NixOS module — which writes users.users.imo — is not used).
-    giriPkgs = nixpkgs.legacyPackages.x86_64-linux;
+    giriPkgs = import nixpkgs {
+      system = "x86_64-linux";
+      overlays = [ (import ./hosts/giri/overlay.nix { inherit (nixpkgs) lib; }) ];
+    };
     giriHm = home-manager.lib.homeManagerConfiguration {
       pkgs = giriPkgs;
       modules = [

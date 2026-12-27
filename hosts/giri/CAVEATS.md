@@ -85,8 +85,6 @@ Notes on the current design: **systemd-homed encrypted home + ephemeral root
 - `video=Virtual-1:2160x1440@60` + `console=tty0` in `kernelParams` are **VM
   artifacts** — drop `video=Virtual-1…` on the real laptop (the eDP-1 output
   config in niri is what matters).
-- `~/.zshenv` references `~/.cargo/env` which doesn't exist → harmless warning
-  on every shell start (shared dotfiles).
 - Docker on the **btrfs storage driver** (required — `overlay2` doesn't work on
   btrfs): fine for compose/buildx, but it's the least-exercised graph driver
   upstream; `docker system prune` space accounting can be surprising.
