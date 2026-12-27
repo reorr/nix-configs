@@ -85,14 +85,19 @@
       helix = helix.packages.${prev.stdenv.hostPlatform.system}.default;
     };
 
+    # LLM agent harnesses shared by wono (darwin) and giri (NixOS).
+    llmHarnesses = system:
+      with llm-agents.packages.${system};
+      [ pi opencode2 ];
+
     configuration = { pkgs, ... }: {
       # List packages installed in system profile. To search by name, run:
       # $ nix-env -qaP | grep wget
       environment.systemPackages =
       [ pkgs.vim pkgs.omniwm ]
-      ++ (with llm-agents.packages.${darwin_ARM}; [ claude-code antigravity-cli opencode2 pi amp t3code t3code-desktop ]);
+      ++ llmHarnesses darwin_ARM;
 
-      # claude-code, antigravity-cli, opencode2 are unfree upstream binaries.
+      # opencode2 (and other llm-agents binaries) are unfree upstream binaries.
       nixpkgs.config.allowUnfree = true;
 
       nixpkgs.overlays = [ helixOverlay ];
@@ -158,7 +163,7 @@
         hmActivation = giriHm.activationPackage;
         zenBrowser = zen-browser.packages.x86_64-linux.default;
         heliumBrowser = helium-browser.packages.x86_64-linux.default;
-        llmAgents = llm-agents.packages.x86_64-linux;
+        llmHarnesses = llmHarnesses "x86_64-linux";
         inherit helixOverlay;
       };
       modules = [

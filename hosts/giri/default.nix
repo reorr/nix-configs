@@ -1,4 +1,4 @@
-{ config, lib, pkgs, hmActivation, zenBrowser, heliumBrowser, llmAgents, helixOverlay, ... }:
+{ config, lib, pkgs, hmActivation, zenBrowser, heliumBrowser, llmHarnesses, helixOverlay, ... }:
 
 {
   boot = {
@@ -65,11 +65,8 @@
       zenBrowser       # Zen Browser (flake)
       heliumBrowser    # Helium Browser (flake)
     ]
-    # LLM agent harnesses (llm-agents.nix): pi + opencode (v2, as on darwin)
-    ++ (with llmAgents; [
-      pi
-      opencode2
-    ]);
+    # LLM agent harnesses (llm-agents.nix): shared with darwin
+    ++ llmHarnesses;
 
   # Default applications (mimeapps.list in /etc/xdg)
   xdg.mime.defaultApplications = {
