@@ -69,9 +69,10 @@
       url = "github:oxcl/nix-flake-helium-browser";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    # helix from main: nixpkgs' 25.07.1 lacks the system light/dark theme
+    # helix pinned to a commit: nixpkgs' 25.07.1 lacks the system light/dark
+    # theme. Pinned (not `main`) so every machine builds the same helix.
     helix = {
-      url = "github:helix-editor/helix";
+      url = "github:helix-editor/helix/ffcec2edeb996a0169ca50e5d3e707cf1a1fb4b4";
     };
   };
 
@@ -79,8 +80,8 @@
   let
     darwin_ARM = "aarch64-darwin";
 
-    # helix from its main branch, shared by darwin and giri (overlay so both
-    # package sets get it as pkgs.helix)
+    # helix from a pinned main-branch commit, shared by darwin and giri
+    # (overlay so both package sets get it as pkgs.helix)
     helixOverlay = final: prev: {
       helix = helix.packages.${prev.stdenv.hostPlatform.system}.default;
     };
