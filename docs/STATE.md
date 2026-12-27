@@ -1,6 +1,6 @@
 # STATE — where things stand
 
-Updated: end of VM validation phase. **Real-machine install not started yet**
+Updated: end of VM validation phase; `nixos` rebased onto `main` (omniwm → luau migration). **Real-machine install not started yet**
 (user has the USB ready; runbook in `RUNBOOK-REAL-INSTALL.md`).
 
 ## Branch map
@@ -14,29 +14,29 @@ Updated: end of VM validation phase. **Real-machine install not started yet**
 
 | Commit | What |
 |---|---|
-| `cc35f29` | NixOS host `giri` (disko, lanzaboote, impermanence, niri, mandara, homed…) |
-| `3224f3a` | Share home-manager config between darwin and linux (`modules/home/{common,darwin,linux}.nix`) |
-| `14b9ade` | Fix KDL comment syntax (`//`) in niri extraConfig |
-| `00c69cd` | Keep virtio initrd modules for VM testing |
-| `17f96d8` | Add VM virtio output mode (`video=…` + `output "Virtual-1"`) |
-| `17e62fe` | niri Virtual-1 exact refresh `2160x1440@60.007` |
-| `52d28c4` | Drop LUKS from disko (plain btrfs); greetd + Plymouth mikuboot seamless boot |
-| `12921fb` | systemd-homed encrypted home + greetd/tuigreet password login; HM standalone |
-| `31cc3ec` | `hosts/giri/CAVEATS.md` (design caveats, incl. two open config bugs) |
-| `ff8a717` | Quiet boot (`consoleLogLevel = 0`, etc.), Tailscale, `enableRedistributableFirmware` |
-| `48e32f1` | Rice tuigreet greeter (later replaced), revert i915/virtio_gpu in initrd |
-| `a77d1c1` | Replace tuigreet with **Airlock** (Quickshell M3 greeter) under cage |
-| `31f703d` | No console text flash on greeter↔session transitions (zshenv guard, greeter redirect, niri-session patch) |
-| `a746a2a` | Default avatar + wallpaper from `dotfiles/{avatar,bg}.jpg` |
-| `8dc55a1` | Mandara wallpaper ↔ greeter bridge; default wallpaper only when unset |
-| `6700376` | Install nautilus (`org.freedesktop.FileManager1`) |
-| `69707b3` | Make Mandara Studio "Open folder" work (`[apps] file_manager = nautilus`) |
-| `7edb55a` | Default apps (loupe/papers/mpv), browsers (zen/helium/chrome), zed, llm-agents (pi + opencode) |
-| `0d12a4b` | Share CLI basics + dev toolchain with darwin; **helix from main** via overlay; bluetooth, sushi, `lanzaboote.configurationLimit = 3` |
-| `906d036` | gsettings/dconf/schemas so Mandara `theme.sync_system` drives the portal color-scheme |
-| `6d01283` | Refactor: share llm-agent harness set between darwin and giri (`llmHarnesses` = `pi` + `opencode2`; darwin drops claude-code/antigravity-cli/amp/t3code/t3code-desktop). **Not yet VM-verified.** |
+| `16d87fd` | NixOS host `giri` (disko, lanzaboote, impermanence, niri, mandara, homed…) |
+| `8604316` | Share home-manager config between darwin and linux (`modules/home/{common,darwin,linux}.nix`) |
+| `9c7fd20` | Fix KDL comment syntax (`//`) in niri extraConfig |
+| `9a2481a` | Keep virtio initrd modules for VM testing |
+| `4b76129` | Add VM virtio output mode (`video=…` + `output "Virtual-1"`) |
+| `bef9551` | niri Virtual-1 exact refresh `2160x1440@60.007` |
+| `fae917f` | Drop LUKS from disko (plain btrfs); greetd + Plymouth mikuboot seamless boot |
+| `12a1d26` | systemd-homed encrypted home + greetd/tuigreet password login; HM standalone |
+| `8f2f0bf` | `hosts/giri/CAVEATS.md` (design caveats, incl. two open config bugs) |
+| `a10b019` | Quiet boot (`consoleLogLevel = 0`, etc.), Tailscale, `enableRedistributableFirmware` |
+| `2ca4e59` | Rice tuigreet greeter (later replaced), revert i915/virtio_gpu in initrd |
+| `d042327` | Replace tuigreet with **Airlock** (Quickshell M3 greeter) under cage |
+| `cb2a2bc` | No console text flash on greeter↔session transitions (zshenv guard, greeter redirect, niri-session patch) |
+| `5a9ad4f` | Default avatar + wallpaper from `dotfiles/{avatar,bg}.jpg` |
+| `c6b64e9` | Mandara wallpaper ↔ greeter bridge; default wallpaper only when unset |
+| `16d77ce` | Install nautilus (`org.freedesktop.FileManager1`) |
+| `abe2165` | Make Mandara Studio "Open folder" work (`[apps] file_manager = nautilus`) |
+| `80951ae` | Default apps (loupe/papers/mpv), browsers (zen/helium/chrome), zed, llm-agents (pi + opencode) |
+| `86aa835` | Share CLI basics + dev toolchain with darwin; **helix from main** via overlay; bluetooth, sushi, `lanzaboote.configurationLimit = 3` |
+| `4c0fa1a` | gsettings/dconf/schemas so Mandara `theme.sync_system` drives the portal color-scheme |
+| `86aab6a` | Refactor: share llm-agent harness set between darwin and giri (`llmHarnesses` = `pi` + `opencode2`; darwin drops claude-code/antigravity-cli/amp/t3code/t3code-desktop). **Not yet VM-verified.** |
 
-## Verified working in the VM (final state, `906d036`)
+## Verified working in the VM (final state, `4c0fa1a`)
 
 Boot (gl VM): Lanzaboote → Plymouth mikuboot (quiet, no console text) → **Airlock**
 greeter (avatar `imo` from repo, blurred wallpaper from mandara's shared

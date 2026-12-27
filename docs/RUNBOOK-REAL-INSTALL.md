@@ -2,7 +2,7 @@
 
 Target: Panasonic CF-FV1 (currently Omarchy/Arch on the *same machine*) →
 single-boot NixOS `giri`. User already has a USB prepared with the NixOS ISO.
-Repo state to install: `nixos` branch @ `906d036` (or later).
+Repo state to install: `nixos` branch @ `86aab6a` (or later).
 
 ## ⚠ Pre-flight (do these on the Arch host BEFORE wiping)
 
