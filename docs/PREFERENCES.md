@@ -55,8 +55,8 @@ User's choices, recorded so they aren't re-litigated in a new session.
   **nautilus** (+ **sushi** previewer), browser default → **zen** (installed:
   **zen** (flake), **helium** (flake), **google-chrome** (nixpkgs, unfree)).
 - IDE: **zed-editor** (binary `zeditor`).
-- **helix** from **main** (flake overlay, shared darwin+linux) — stable 25.07.1
-  lacks system light/dark theme follow.
+- **helix** pinned to **`ffcec2ed`** (flake overlay, shared darwin+linux) —
+  nixpkgs 25.07.1 lacks system light/dark theme follow.
 - LLM-agent harnesses on giri: only **`pi`** and **`opencode`** (`opencode2`
   exposed as `~/.local/bin/opencode`), not the whole darwin set.
 - Share CLI basics/dev toolchain with darwin via `modules/home/common.nix`

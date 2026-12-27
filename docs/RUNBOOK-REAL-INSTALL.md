@@ -57,7 +57,7 @@ sudo mkdir -p /mnt/var/lib/sbctl
 sudo tar xzf /path/sbctl-backup.tar.gz -C /mnt/var/lib/sbctl
 ls /mnt/var/lib/sbctl/keys/{PK,KEK,db}        # expect *.key/*.pem
 
-# 3) install (network; helix main compiles from source → allow 10–20 min)
+# 3) install (network; helix (pinned) compiles from source → allow 10–20 min)
 sudo nixos-install --flake /tmp/nc#giri --no-root-passwd
 
 # 4) REQUIRED: root-blank snapshot for the ephemeral-root rollback

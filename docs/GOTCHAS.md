@@ -150,9 +150,9 @@ Everything below actually happened during VM validation. Order roughly by area.
 - `llm-agents` must **not** follow nixpkgs (`inputs.nixpkgs.follows`) or the
   Numtide binary cache misses and things like `codex` compile from source
   (t3code depends on codex). Current giri set: `pi`, `opencode2` only.
-- helix from main (`github:helix-editor/helix`) has no binary cache → ~10 min
-  build (tree-sitter grammars + helix-unwrapped); done once locally, again per
-  helix update. The `helixOverlay` must be applied to both `giriPkgs` and darwin.
+- helix (pinned to `ffcec2ed` via the flake URL) has no binary cache → ~10 min
+  build (tree-sitter grammars + helix-unwrapped); done once locally, again when
+  the pin changes. The `helixOverlay` must be applied to both `giriPkgs` and darwin.
 - `nix copy --to file://cache` copies the closure only if all deps exist in the
   local store; verify with `nix path-info -r $T` vs `cache/*.narinfo`. When
   piping long nix output through `head` over a serial socket, SIGPIPE can kill
@@ -163,7 +163,7 @@ Everything below actually happened during VM validation. Order roughly by area.
 - `screendump` fails in QEMU when `gl=on`; non-GL boot (virtio-vga) can't render
   niri (no GL) — only good for greeter/tty screenshots. For niri use its own
   screenshot via SSH.
-- Mounting `nixpkgs` helix from main gives version `25.07.1` (same number) but
-  commit `ffcec2ed` — don't "fix" the version number.
+- The pinned helix (overlay from the helix flake) reports version `25.07.1`
+  (same number as nixpkgs) at commit `ffcec2ed` — don't "fix" the version number.
 - `nix eval .#darwinConfigurations.wono.system.drvPath` is the quick way to
   check darwin still evaluates after shared (common.nix) changes.

@@ -35,6 +35,7 @@ Updated: end of VM validation phase; `nixos` rebased onto `main` (omniwm → lua
 | `86aa835` | Share CLI basics + dev toolchain with darwin; **helix from main** via overlay; bluetooth, sushi, `lanzaboote.configurationLimit = 3` |
 | `4c0fa1a` | gsettings/dconf/schemas so Mandara `theme.sync_system` drives the portal color-scheme |
 | `86aab6a` | Refactor: share llm-agent harness set between darwin and giri (`llmHarnesses` = `pi` + `opencode2`; darwin drops claude-code/antigravity-cli/amp/t3code/t3code-desktop). **Not yet VM-verified.** |
+| `420a6b7` | Pin helix flake input to `ffcec2ed` (was floating on `main`; reproducible builds). **Not yet VM-verified.** |
 
 ## Verified working in the VM (final state, `4c0fa1a`)
 
@@ -55,7 +56,7 @@ Also verified:
   (light → `v v u 2`, dark → `v v u 1`)
 - default apps via `xdg.mime.defaultApplications`: image/* → Loupe, pdf →
   Papers, video/* → mpv, inode/directory → Nautilus, http/https/text/html → Zen
-- binaries: `git`, `hx` 25.07.1 (ffcec2ed, from helix main), `7z`/`7zz`, `zeditor`
+- binaries: `git`, `hx` 25.07.1 (ffcec2ed, pinned helix), `7z`/`7zz`, `zeditor`
   (zed-editor), `zen-beta`, `helium`, `google-chrome`, `loupe`, `papers`, `mpv`,
   `nautilus`, `sushi` (D-Bus `org.gnome.NautilusPreviewer`), `pi`, `opencode`
   (symlink to `opencode2`), `direnv` (+ nix-direnv), `gcc`, `make`, `pkg-config`,

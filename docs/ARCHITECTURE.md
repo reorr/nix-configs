@@ -35,16 +35,16 @@ Inputs: `nixpkgs` (nixpkgs-unstable), `home-manager`, `disko`, `lanzaboote/v1.2.
 (gitlab:evysgarden/mikuboot), `llm-agents` (numtide/llm-agents.nix, **no**
 nixpkgs follows so the binary cache matches), `zen-browser`
 (0xc000022070/zen-browser-flake), `helium-browser`
-(oxcl/nix-flake-helium-browser), `helix` (github:helix-editor/helix, **main**).
+(oxcl/nix-flake-helium-browser), `helix` (github:helix-editor/helix, pinned to `ffcec2ed`).
 
 - `nixConfig`: `extra-substituters = [ "https://cache.numtide.com" ]` + key
   `niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g=`
   (also in `nix.settings` of `hosts/giri/default.nix`).
 - `helixOverlay = final: prev: { helix = helix.packages.${prev.stdenv.hostPlatform.system}.default; };`
   applied to **both** `giriPkgs` (overlays) and darwin's `configuration` module
-  (`nixpkgs.overlays = [ helixOverlay ]`), so `pkgs.helix` = helix main everywhere
-  (nixpkgs 25.07.1 lacks system light/dark theme; helix main version reports
-  `25.07.1 (ffcec2ed)`).
+  (`nixpkgs.overlays = [ helixOverlay ]`), so `pkgs.helix` = the pinned helix
+  everywhere (nixpkgs 25.07.1 lacks system light/dark theme; the pin `ffcec2ed`
+  reports `25.07.1`).
 - `llmHarnesses = system: with llm-agents.packages.${system}; [ pi opencode2 ];`
   — the shared LLM-agent harness set, used by **both** wono (darwin) and giri
   (`++ llmHarnesses <system>` on each side).
