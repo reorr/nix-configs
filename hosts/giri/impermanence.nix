@@ -1,5 +1,8 @@
-{ pkgs, lib, ... }:
+{ pkgs, utils, ... }:
 
+let
+  rootDevice = "/dev/disk/by-partlabel/disk-main-root";
+in
 {
   # ── Ephemeral root ─────────────────────────────────────────────────────────
   # Every boot: throw away the /root btrfs subvolume and restore the pristine
@@ -7,15 +10,16 @@
   boot.initrd.systemd.services.rollback = {
     description = "Roll back the Btrfs root subvolume to a pristine snapshot";
     wantedBy = [ "initrd.target" ];
-    after = [ "systemd-cryptsetup@cryptroot.service" ];
     before = [ "sysroot.mount" ];
     unitConfig.DefaultDependencies = "no";
+    requires = [ "${utils.escapeSystemdPath rootDevice}.device" ];
+    after = [ "${utils.escapeSystemdPath rootDevice}.device" "local-fs-pre.target" ];
     serviceConfig.Type = "oneshot";
     path = [ pkgs.btrfs-progs pkgs.coreutils pkgs.util-linux ];
     script = ''
       set -e
       mkdir -p /btrfs_tmp
-      mount -o subvol=/ /dev/mapper/cryptroot /btrfs_tmp
+      mount -o subvol=/ ${rootDevice} /btrfs_tmp
       btrfs subvolume delete -R /btrfs_tmp/root
       btrfs subvolume snapshot /btrfs_tmp/root-blank /btrfs_tmp/root
       umount /btrfs_tmp
@@ -57,7 +61,7 @@
   # database containers (postgres, redis, …) keep their data across reboots.
   virtualisation.docker = {
     enable = true;
-    storageDriver = "btrfs";   # default overlay2 is unhappy on btrfs
+    storageDriver = "btrfs";
     daemon.settings = {
       data-root = "/persist/var/lib/docker";
     };

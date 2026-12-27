@@ -1,4 +1,4 @@
-{ lib, pkgs, ... }:
+{ config, lib, pkgs, ... }:
 
 {
   boot = {
@@ -10,13 +10,15 @@
       enable = true;
       pkiBundle = "/var/lib/sbctl";
     };
-    # systemd stage-1 is mandatory on this nixpkgs; TPM2 unlock needs the
-    # cryptsetup TPM2 token in the initrd.
-    initrd.systemd.tpm2.enable = true;
+    # Boot splash (mikuboot plymouth theme)
+    plymouth = {
+      enable = true;
+      theme = "mikuboot";
+      themePackages = [ pkgs.mikuboot ];
+    };
     # VM testing: gives the virtio-gpu output a 2160x1440 (3:2) mode
     kernelParams = [ "video=Virtual-1:2160x1440@60" ];
     initrd.availableKernelModules = [
-      "tpm_tis"
       "nvme" "nvme_core" "sd_mod" "sr_mod"        # internal NVMe
       "virtio_pci" "virtio_blk" "virtio_scsi" "virtio_net" # VM testing
       "xhci_pci" "usbhid" "usb_storage" "uas"      # USB (recovery, install USB)
@@ -25,7 +27,6 @@
 
   environment.systemPackages = with pkgs; [
     sbctl
-    tpm2-tools
     ghostty
   ];
 
@@ -45,6 +46,23 @@
 
   hardware.graphics.enable = true;
   zramSwap.enable = true;
+
+  # Seamless graphical boot: greetd starts the niri session once per boot (no
+  # password prompt); after logout it falls back to tuigreet.
+  services.greetd = {
+    enable = true;
+    useTextGreeter = true;
+    settings = {
+      initial_session = {
+        command = "${config.programs.niri.package}/bin/niri-session";
+        user = "imo";
+      };
+      default_session = {
+        command = "${pkgs.tuigreet}/bin/tuigreet --time --remember --cmd niri-session";
+        user = "greeter";
+      };
+    };
+  };
 
   # Compositor + shell
   programs.niri.enable = true;

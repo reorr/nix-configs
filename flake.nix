@@ -47,9 +47,13 @@
       url = "github:nix-community/impermanence";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    mikuboot = {
+      url = "gitlab:evysgarden/mikuboot";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
-  outputs = inputs@{ self, nix-darwin, nixpkgs, home-manager, nix-homebrew, homebrew-bundle, homebrew-core, homebrew-cask, llm-agents, disko, lanzaboote, mandara, impermanence }:
+  outputs = inputs@{ self, nix-darwin, nixpkgs, home-manager, nix-homebrew, homebrew-bundle, homebrew-core, homebrew-cask, llm-agents, disko, lanzaboote, mandara, impermanence, mikuboot }:
   let
     darwin_ARM = "aarch64-darwin";
 
@@ -106,6 +110,7 @@
         lanzaboote.nixosModules.lanzaboote
         mandara.nixosModules.default
         impermanence.nixosModules.impermanence
+        mikuboot.nixosModules.default
         home-manager.nixosModules.home-manager
         {
           home-manager.useGlobalPkgs = true;

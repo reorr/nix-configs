@@ -1,9 +1,11 @@
 {
-  # Wipes the whole NVMe — this REPLACES the current Omarchy install:
-  #   - old 3G ESP (nvme0n1p1), NTFS (p3) and the LUKS+btrfs (p4) are gone
-  #   - a fresh GPT with a 512M ESP (nvme0n1p1) + one LUKS2 partition (nvme0n1p2)
-  #   - /boot is the new ESP (Lanzaboote writes the signed UKIs there)
-  #   - LUKS2 → btrfs subvolumes: / (ephemeral), /nix, /persist, /home
+  # No full-disk encryption: a plain btrfs partition so it can be resized and
+  # dual-booted easily. (Secure Boot + Lanzaboote still protect the boot chain;
+  # user data can be encrypted separately, e.g. systemd-homed / gocryptfs.)
+  #
+  # Wipes the whole NVMe — replaces the old Omarchy/LUKS install:
+  #   disk-main-ESP   512M vfat   → /boot  (Lanzaboote signed UKIs)
+  #   disk-main-root  rest btrfs  → subvols root/nix/persist/home
   disko.devices = {
     disk.main = {
       type = "disk";
@@ -21,24 +23,16 @@
               mountOptions = [ "umask=0077" ];
             };
           };
-          luks = {
+          root = {
             size = "100%";
             content = {
-              type = "luks";
-              name = "cryptroot";
-              settings = {
-                allowDiscards = true;
-                crypttabExtraOpts = [ "tpm2-device=auto" ];
-              };
-              content = {
-                type = "btrfs";
-                extraArgs = [ "-f" ];
-                subvolumes = {
-                  "/root" = { mountpoint = "/"; mountOptions = [ "compress=zstd" "noatime" ]; };
-                  "/nix" = { mountpoint = "/nix"; mountOptions = [ "compress=zstd" "noatime" ]; };
-                  "/persist" = { mountpoint = "/persist"; mountOptions = [ "compress=zstd" "noatime" ]; };
-                  "/home" = { mountpoint = "/home"; mountOptions = [ "compress=zstd" "noatime" ]; };
-                };
+              type = "btrfs";
+              extraArgs = [ "-f" ];
+              subvolumes = {
+                "/root" = { mountpoint = "/"; mountOptions = [ "compress=zstd" "noatime" ]; };
+                "/nix" = { mountpoint = "/nix"; mountOptions = [ "compress=zstd" "noatime" ]; };
+                "/persist" = { mountpoint = "/persist"; mountOptions = [ "compress=zstd" "noatime" ]; };
+                "/home" = { mountpoint = "/home"; mountOptions = [ "compress=zstd" "noatime" ]; };
               };
             };
           };
