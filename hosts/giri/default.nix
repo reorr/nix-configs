@@ -47,6 +47,13 @@
       # file manager: answers org.freedesktop.FileManager1 (mandara "Open
       # folder" / "Show in folder") and registers the inode/directory handler
       nautilus
+      # gsettings + schemas must be in the *system* profile: NixOS compiles
+      # share/glib-2.0/schemas there (environment.systemPackages builder).
+      # Mandara's theme.sync_system runs `gsettings set
+      # org.gnome.desktop.interface color-scheme` -> portal color-scheme ->
+      # GTK4/libadwaita, Qt6, ghostty, browsers
+      glib
+      gsettings-desktop-schemas
       # default apps
       loupe          # image viewer
       papers         # PDF viewer (GNOME Papers)
@@ -95,6 +102,15 @@
   hardware.graphics.enable = true;
   hardware.enableRedistributableFirmware = true;   # iwlwifi / i915 / ... firmware
   hardware.bluetooth.enable = true;                # CF-FV1 has bluetooth; /var/lib/bluetooth is persisted
+  # dconf D-Bus service: Mandara's theme.sync_system calls `gsettings set
+  # org.gnome.desktop.interface color-scheme` (which the XDG Settings portal
+  # serves to GTK4/libadwaita, Qt6, browsers, ghostty)
+  programs.dconf.enable = true;
+  # gsettings CLI looks for compiled schemas in XDG_DATA_DIRS; nixpkgs ships
+  # them under share/gsettings-schemas/<name>
+  environment.sessionVariables.XDG_DATA_DIRS = [
+    "${pkgs.gsettings-desktop-schemas}/share/gsettings-schemas/${pkgs.gsettings-desktop-schemas.name}"
+  ];
   services.gnome.sushi.enable = true;               # Nautilus previewer (org.gnome.NautilusPreviewer)
   zramSwap.enable = true;
 
