@@ -1,5 +1,5 @@
 {
-  description = "wono (MacBook Air M3) — nix-darwin + home-manager + homebrew";
+  description = "wono (MacBook Air M3) — nix-darwin + home-manager + homebrew; giri (Panasonic CF-FV1) — NixOS";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
@@ -30,9 +30,26 @@
       url = "github:numtide/llm-agents.nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # --- giri (NixOS, x86_64-linux) ---
+    disko = {
+      url = "github:nix-community/disko";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    lanzaboote = {
+      url = "github:nix-community/lanzaboote/v1.2.0";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    mandara = {
+      url = "github:theHamdiz/mandara";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    impermanence = {
+      url = "github:nix-community/impermanence";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
-  outputs = inputs@{ self, nix-darwin, nixpkgs, home-manager, nix-homebrew, homebrew-bundle, homebrew-core, homebrew-cask, llm-agents }:
+  outputs = inputs@{ self, nix-darwin, nixpkgs, home-manager, nix-homebrew, homebrew-bundle, homebrew-core, homebrew-cask, llm-agents, disko, lanzaboote, mandara, impermanence }:
   let
     darwin_ARM = "aarch64-darwin";
 
@@ -75,6 +92,27 @@
           home-manager.useUserPackages = true;
           home-manager.backupFileExtension = "hm-backup";
           home-manager.users.ulatbulu = import ./modules/home/darwin.nix;
+        }
+      ];
+    };
+
+    nixosConfigurations."giri" = nixpkgs.lib.nixosSystem {
+      system = "x86_64-linux";
+      modules = [
+        ./hosts/giri/default.nix
+        ./hosts/giri/disko.nix
+        ./hosts/giri/impermanence.nix
+        disko.nixosModules.disko
+        lanzaboote.nixosModules.lanzaboote
+        mandara.nixosModules.default
+        impermanence.nixosModules.impermanence
+        home-manager.nixosModules.home-manager
+        {
+          home-manager.useGlobalPkgs = true;
+          home-manager.useUserPackages = true;
+          home-manager.backupFileExtension = "hm-backup";
+          home-manager.sharedModules = [ mandara.homeManagerModules.default ];
+          home-manager.users.imo = import ./modules/home/linux.nix;
         }
       ];
     };
