@@ -1,0 +1,97 @@
+# giri — drawbacks & caveats
+
+Notes on the current design: **systemd-homed encrypted home + ephemeral root
+(impermanence) + no full-disk LUKS + Secure Boot (Lanzaboote) + niri/Mandara**.
+
+## Must fix in the config
+
+| # | Issue | Effect |
+|---|-------|--------|
+| 1 | **`/var/lib/sbctl` is not in the persistence list** | Ephemeral root wipes the Lanzaboote signing keys on the first reboot → `nixos-rebuild boot` fails with `Failed to read public key from /var/lib/sbctl/keys/db/db.pem` and new generations can't be signed. It worked in the VM only because the keys were re-copied from the installer every time. Also back them up off-machine. |
+| 2 | **No UKI generation limit** (`boot.lanzaboote.configurationLimit` is `null`) | ESP is 512 MB, each UKI ≈ 100–150 MB → after ~4 generations the ESP fills up. Set `configurationLimit = 10` (or similar). |
+
+## systemd-homed caveats
+
+- **Dynamic UID (e.g. 60093)**: files copied from the old Omarchy install owned
+  by uid 1000 show up as "nobody". Bind-mounting `~` into Docker containers
+  exposes uid 60093 inside (vs 1000). If the account is ever deleted/recreated
+  the UID can change (homed re-chowns inside the image, but container
+  bind-mounts / NFS / numeric-id tooling break).
+- **Home exists only while logged in**: nothing at boot can touch
+  `/home/imo`. Any container bind-mount from `~`, cron job or system service
+  reading it fails — and a process still holding files (tmux / systemd user
+  unit / container) **prevents the home from locking on logout**
+  ("home is busy, not deactivating").
+- **Lock screen ≠ re-lock**: the LUKS key stays in RAM while the session lives;
+  only a full logout / `homectl deactivate imo` relocks. Suspend keeps the key
+  in RAM too (cold-boot/DMA exposure — the same as whole-disk LUKS while
+  unlocked).
+- **No recovery credential**: lose the password → the image is gone; no LUKS
+  recovery key is configured (FIDO2/PKCS#11 can be added with
+  `homectl add-pkcs11`; otherwise back up with restic/borg/rsync regularly).
+  The home can't be snapshotted with btrfs (`btrfs send/receive` sends the
+  whole 24 GB image), so backups are file-level (rsync/restic) from the
+  unlocked home.
+- **Resize**: growing online (`homectl resize imo 300G`) is fine; **shrinking
+  isn't supported online** — and without `--luks-discard` the image file only
+  grows. We do pass `--luks-discard=on`.
+- **Not declarative**: no `users.users.imo`, so group membership and shell are
+  applied by a runtime `homed-user-setup` oneshot (`homectl update imo
+  --member-of=… --shell=…`). Changing groups = edit that script / run
+  `homectl`, not `users.users`.
+- **Home-Manager must stay standalone**, activated by a systemd *user* service
+  at login: `nixos-rebuild switch` does **not** refresh user packages until
+  re-login (or `systemctl --user restart home-manager`); each login runs the
+  activation (~1–2 s).
+- **NSS-dependent**: `imo` isn't in `/etc/passwd` (nss-systemd synthesises
+  it). Static binaries, old chroot tools and some container tooling won't see
+  the user. SSH unlock works (PAM `pam_systemd_home` — verified).
+- **First boot is manual-ish**: `systemd-homed-firstboot` did not prompt in the
+  VM (ConditionFirstBoot is suppressed by the persisted machine-id), so the
+  runbook requires one `homectl create …` (see `hosts/giri/README.md`).
+
+## No full-disk LUKS
+
+- `/persist` is **plaintext**: Docker volumes/DB data, logs, NetworkManager
+  Wi-Fi PSKs, SSH host keys, homed record metadata. Only `~` is confidential.
+- `/nix` (public packages) and the ephemeral `/` are plaintext as well.
+- **No disk swap** (zram only) → no plaintext memory written to disk; flip
+  side: **no hibernation**.
+- Physical-attack mitigation: Secure Boot + Lanzaboote gives *integrity*, not
+  confidentiality. Set a firmware (BIOS) supervisor password and disable
+  USB/network boot. If the laptop is stolen, `/persist` (incl. DBs) is
+  readable from a live USB.
+- Closing that gap later: `gocryptfs` volume for docker data (awkward —
+  passphrase at boot before dockerd), or move DB storage into `~` (breaks when
+  logged out), or full-disk LUKS (`cryptsetup resize` works but dual-boot gets
+  harder).
+
+## Impermanence caveats
+
+- **Anything not in the persistence list is silently lost on reboot** — the
+  classic footgun (#1 above is exactly that). Whenever a new service is added,
+  check where it keeps state.
+- `root-blank` is a fixed snapshot taken right after install — changes to the
+  ephemeral parts of `/` never stick; re-snapshot to move the baseline.
+- Debugging "why did this not persist?" is a recurring pastime; `/var/log`
+  **is** persisted so the journal survives reboots ✓.
+- Persisted `/etc/machine-id` suppresses `ConditionFirstBoot` → suppresses the
+  homed first-boot wizard.
+- Generations: `nixos-rebuild boot` + reboot; the generation list lives on the
+  ESP (see #2).
+
+## Misc / polish
+
+- `video=Virtual-1:2160x1440@60` + `console=tty0` in `kernelParams` are **VM
+  artifacts** — drop `video=Virtual-1…` on the real laptop (the eDP-1 output
+  config in niri is what matters).
+- `~/.zshenv` references `~/.cargo/env` which doesn't exist → harmless warning
+  on every shell start (shared dotfiles).
+- Docker on the **btrfs storage driver** (required — `overlay2` doesn't work on
+  btrfs): fine for compose/buildx, but it's the least-exercised graph driver
+  upstream; `docker system prune` space accounting can be surprising.
+- Lanzaboote assumes the Omarchy sbctl keys survive: **back up
+  `/var/lib/sbctl` before wiping** and temporarily disable Secure Boot (do
+  **not** clear the keys) for the installer ISO.
+- On the real install: `nixos-install` needs the keys at `/mnt/var/lib/sbctl`,
+  and `root-blank` must be snapshotted afterwards.
