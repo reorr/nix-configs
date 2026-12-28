@@ -20,7 +20,7 @@ hosts/wono/default.nix       nix-darwin system config (brew, sketchybar, launchd
 modules/home/
   common.nix                 shared HM (darwin+linux): big CLI/dev package list, zsh,
                              starship, dotfiles, direnv
-  linux.nix                  linux-only HM: mise, psmisc, gvfs, wayland utils, niri config,
+  linux.nix                  linux-only HM: incus, psmisc, gvfs, binutils, wayland utils, niri config,
                              mandara defaults service, opencode symlink, mandara-wallpaper
   darwin.nix                 macOS-only HM bits
 dotfiles/                    ghostty, niri config (niri is in linux.nix), helix, nvim, tmux,
@@ -152,7 +152,7 @@ old NTFS "Data" partition!):
 
 ## modules/home/linux.nix (giri HM)
 
-- `home.packages`: `mise, psmisc, gvfs, wl-clipboard, playerctl, brightnessctl`
+- `home.packages`: `psmisc, gvfs, binutils, incus, wl-clipboard, playerctl, brightnessctl`
   (everything portable is in `common.nix`).
 - `home.file`: `.config/gtk-4.0/gtk.css` ← `dotfiles/gtk-4.0/gtk.css` (store symlink!),
   `.face`/`.face.icon` ← `dotfiles/avatar.jpg`, `Pictures/Wallpapers/bg.jpg` ←
@@ -176,7 +176,8 @@ old NTFS "Data" partition!):
 
 - `home.packages`: `git, helix, file, unzip, zip, _7zz, tree, fd, ripgrep, htop,
   lsof, bc, xxd, dnsutils, pciutils, usbutils, whois, ffmpeg,
-  imagemagick, fastfetch, nix-tree, nix-index, gcc, gnumake, pkg-config` plus the
+  imagemagick, fastfetch, nix-tree, nix-index, gcc, gnumake, pkg-config, mise,
+  wakeonlan, obs-studio, maple-mono.NF, maple-mono.NF-CN` plus the
   original set: `aria2 bat btop cloudflared dive fzf glab glow grpcurl hey
   httpie iperf3 just jq matugen jwt-cli redis uv watch wget yt-dlp prettyping
   scrcpy`.
@@ -230,5 +231,7 @@ old NTFS "Data" partition!):
 - `modules/home/darwin.nix` (imports `common.nix`): macOS zsh bits, fnm, orbstack,
   `~/.local/bin/{rex,php,opencode}` symlinks, omniwm settings seeding, matugen
   sketchybar template.
-- Note: darwin gets `git`/CLT from macOS, `mise` from brew (linux gets it from
-  nix); everything in `common.nix` is shared and builds on aarch64-darwin.
+- Note: darwin gets `git`/CLT from macOS; `mise` now comes from nix on both
+  (migrated from brew). `incus` and `ghostty` stay on brew/cask: nixpkgs marks
+  both Linux-only. Everything else in `common.nix` is shared and builds on
+  aarch64-darwin.

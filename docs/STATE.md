@@ -37,6 +37,7 @@ Updated: end of VM validation phase; `nixos` rebased onto `main` (omniwm → lua
 | `86aab6a` | Refactor: share llm-agent harness set between darwin and giri (`llmHarnesses` = `pi` + `opencode2`; darwin drops claude-code/antigravity-cli/amp/t3code/t3code-desktop). **Not yet VM-verified.** |
 | `420a6b7` | Pin helix flake input to `ffcec2ed` (was floating on `main`; reproducible builds). **Not yet VM-verified.** |
 | `a4cbb49` | Drop `binutils` from shared home (collides with `gcc-wrapper` `bin/strings` on darwin); keep in linux.nix for `readelf`/`elfedit`. **Not yet VM-verified.** |
+| `a665995` | Migrate brew pkgs to nix: `mise`/`wakeonlan`/`obs-studio`/`maple-mono` → common.nix; `incus` → linux.nix (Linux-only); drop `lsusb`. **Not yet VM-verified.** |
 
 ## Verified working in the VM (final state, `4c0fa1a`)
 
