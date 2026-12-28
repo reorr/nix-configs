@@ -175,13 +175,16 @@ old NTFS "Data" partition!):
 ## modules/home/common.nix (shared darwin + linux)
 
 - `home.packages`: `git, helix, file, unzip, zip, _7zz, tree, fd, ripgrep, htop,
-  lsof, bc, xxd, binutils, dnsutils, pciutils, usbutils, whois, ffmpeg,
+  lsof, bc, xxd, dnsutils, pciutils, usbutils, whois, ffmpeg,
   imagemagick, fastfetch, nix-tree, nix-index, gcc, gnumake, pkg-config` plus the
   original set: `aria2 bat btop cloudflared dive fzf glab glow grpcurl hey
   httpie iperf3 just jq matugen jwt-cli redis uv watch wget yt-dlp prettyping
   scrcpy`.
   - **clang is intentionally absent**: `clang-wrapper` and `gcc-wrapper` both
     ship `bin/c++` → HM buildEnv collision error.
+  - **binutils is linux-only** (`modules/home/linux.nix`): `gcc-wrapper` already
+    ships `strings/ar/nm/objdump/…`, so `binutils` in the same buildEnv collides
+    on `bin/strings` (darwin). Linux keeps it for `readelf`/`elfedit`.
 - `programs.direnv = { enable = true; nix-direnv.enable = true; }`.
 - `programs.zsh` with oh-my-zsh plugins (docker, history-substring-search,
   zsh-autosuggestions, zsh-syntax-highlighting, fzf); `envExtra` guards

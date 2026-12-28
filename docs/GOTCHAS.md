@@ -146,6 +146,10 @@ Everything below actually happened during VM validation. Order roughly by area.
 
 - `gcc` + `clang` in the same HM `home.packages` → buildEnv error:
   `two given paths contain a conflicting subpath …/bin/c++`. Keep `gcc` only.
+- `gcc` + `binutils` in the same HM `home.packages` → buildEnv error on darwin:
+  `…/gcc-wrapper-*/bin/strings` vs `…/binutils-wrapper-*/bin/strings` (gcc-wrapper
+  already ships the binutils tools). `binutils` stays in `linux.nix` for
+  `readelf`/`elfedit`; darwin gets the rest from `gcc-wrapper`.
 - `_7zz` installs only `7zz` → HM symlink `~/.local/bin/7z` → `${pkgs._7zz}/bin/7zz`.
 - `llm-agents` must **not** follow nixpkgs (`inputs.nixpkgs.follows`) or the
   Numtide binary cache misses and things like `codex` compile from source
