@@ -10,6 +10,7 @@
     mise            # zshrc calls `mise activate zsh` (macOS gets it from brew)
     psmisc          # killall/pstree — not available on darwin
     gvfs            # trash/mounts in nautilus & GTK file choosers
+    binutils        # readelf/elfedit (gcc in common.nix collides with it on darwin)
     # Wayland desktop utilities
     wl-clipboard    # wl-copy / wl-paste
     playerctl

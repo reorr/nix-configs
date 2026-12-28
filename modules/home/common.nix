@@ -16,7 +16,6 @@
     lsof
     bc
     xxd
-    binutils
     dnsutils
     pciutils
     usbutils
@@ -26,8 +25,10 @@
     fastfetch
     nix-tree
     nix-index
-    # gcc only: gcc-wrapper and clang-wrapper both ship bin/c++ and collide in
-    # the Home-Manager buildEnv (clang is available via `nix develop` shells)
+    # gcc only (not clang or binutils): gcc-wrapper already ships bin/c++ AND
+    # the binutils tools (strings/ar/nm/objdump/…), which collide with
+    # clang-wrapper (bin/c++) and binutils (bin/strings) in the HM buildEnv.
+    # binutils lives in linux.nix for readelf/elfedit (no collision on Linux).
     gcc
     gnumake
     pkg-config
