@@ -7,10 +7,10 @@
 
   # Linux-only packages; the shared CLI/dev basics live in common.nix.
   home.packages = with pkgs; [
-    mise            # zshrc calls `mise activate zsh` (macOS gets it from brew)
     psmisc          # killall/pstree — not available on darwin
     gvfs            # trash/mounts in nautilus & GTK file choosers
     binutils        # readelf/elfedit (gcc in common.nix collides with it on darwin)
+    incus           # Linux-only in nixpkgs (darwin keeps the brew client)
     # Wayland desktop utilities
     wl-clipboard    # wl-copy / wl-paste
     playerctl

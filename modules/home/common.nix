@@ -33,6 +33,13 @@
     gnumake
     pkg-config
 
+    # migrated from Homebrew (shared darwin + linux)
+    mise
+    wakeonlan
+    obs-studio
+    maple-mono.NF       # replaces font-maple-mono + font-maple-mono-nf
+    maple-mono.NF-CN    # replaces font-maple-mono-nf-cn
+
     aria2
     bat
     btop
