@@ -11,7 +11,9 @@ in the NixOS config. Create the encrypted home once:
 
 ```bash
 # On first boot the systemd-homed first-boot wizard may prompt on the console.
-# If it does not, log in as root on a text console (Ctrl+Alt+F2) and run:
+# If it does not, root is locked (installed with --no-root-passwd), so use the
+# runbook fallback: set a temp root password AND bake it into the root-blank
+# snapshot first (docs/RUNBOOK-REAL-INSTALL.md), then run:
 homectl create imo \
   --storage=luks --fs-type=btrfs --luks-discard=on -P \
   --shell=/run/current-system/sw/bin/zsh \
