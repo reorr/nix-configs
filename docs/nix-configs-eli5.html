@@ -1,0 +1,516 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>nix-configs, ELI5 — wono (Mac) + giri (NixOS)</title>
+<style>
+  :root{
+    --bg:#0e1113; --panel:#151a1d; --panel2:#1b2226; --line:#2a3439;
+    --fg:#cacccc; --muted:#8b9599; --accent:#79a6b8; --accent2:#d9b26f;
+    --wono:#c98f6b; --giri:#6fb3a8; --shared:#8f8ad6; --danger:#d46b6b; --ok:#8fbf7f;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  a{color:var(--accent)}
+  code,kbd{font-family:var(--mono);font-size:.9em;background:#0a0d0f;border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+  kbd{border-bottom-width:2px}
+  header{padding:34px 24px 18px;border-bottom:1px solid var(--line);background:radial-gradient(900px 300px at 20% -10%, #1d2a30 0%, transparent 70%)}
+  header h1{margin:0 0 6px;font-size:clamp(22px,3.4vw,34px);letter-spacing:-.02em}
+  header p.sub{margin:0 0 12px;color:var(--muted);max-width:820px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:3px 10px;color:var(--muted);background:#0c1012}
+  .chip b{color:var(--fg);font-weight:600}
+  main{max-width:1280px;margin:0 auto;padding:8px 24px 80px}
+  section{padding:34px 0 8px;border-bottom:1px solid var(--line)}
+  h2{margin:0 0 4px;font-size:clamp(18px,2.3vw,24px)}
+  h2 .n{color:var(--accent);font-family:var(--mono);font-size:.8em;margin-right:6px}
+  p.lead{color:var(--muted);margin:4px 0 16px;max-width:900px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:820px){.grid2{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+  .machine{border-top:3px solid var(--line)}
+  .machine.wono{border-top-color:var(--wono)}
+  .machine.giri{border-top-color:var(--giri)}
+  .machine h3{margin:0 0 2px;font-size:18px}
+  .machine .hw{color:var(--muted);font-size:13px;margin-bottom:10px}
+  .machine ul{margin:6px 0 0;padding-left:18px}
+  .machine li{margin:2px 0}
+  .tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:999px;border:1px solid var(--line);color:var(--muted);margin-right:4px}
+  .tag.wono{color:var(--wono);border-color:#4a3a30}
+  .tag.giri{color:var(--giri);border-color:#2c4642}
+  .tag.shared{color:var(--shared);border-color:#3a3757}
+  /* ---------- graph ---------- */
+  .filterbar{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 12px}
+  .filterbar button{background:#0c1012;color:var(--fg);border:1px solid var(--line);border-radius:999px;padding:5px 14px;cursor:pointer;font-size:13px}
+  .filterbar button.active{background:var(--accent);color:#08110f;border-color:var(--accent);font-weight:600}
+  .filterbar button[data-filter="wono"].active{background:var(--wono);border-color:var(--wono)}
+  .filterbar button[data-filter="giri"].active{background:var(--giri);border-color:var(--giri)}
+  .filterbar button[data-filter="shared"].active{background:var(--shared);border-color:var(--shared);color:#0d0b1a}
+  .graph-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:14px}
+  .graph{position:relative;height:680px;min-width:1080px;background:
+      linear-gradient(#ffffff06 1px, transparent 1px) 0 0/28px 28px,
+      linear-gradient(90deg,#ffffff06 1px, transparent 1px) 0 0/28px 28px,
+      var(--panel);
+    border:1px solid var(--line);border-radius:14px;overflow:hidden}
+  .graph svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+  .graph svg path{fill:none;stroke:#3a474d;stroke-width:1.6;opacity:.85}
+  .node{position:absolute;transform:translate(-50%,-50%);background:var(--panel2);border:1px solid var(--line);border-radius:9px;
+        padding:6px 9px;cursor:pointer;text-align:center;transition:opacity .2s, box-shadow .2s, transform .15s;user-select:none;z-index:2;max-width:210px}
+  .node b{display:block;font-size:12.5px;font-weight:600;white-space:normal;max-width:200px}
+  .node small{display:block;color:var(--muted);font-size:11px;line-height:1.3;white-space:normal;max-width:190px}
+  .node:hover{box-shadow:0 0 0 2px #ffffff22;transform:translate(-50%,-50%) scale(1.03)}
+  .node.sel{box-shadow:0 0 0 2px var(--accent2)}
+  .node.shared{border-color:#3d3a66;background:#191a2b}
+  .node.wono{border-color:#5a4435;background:#1d1713}
+  .node.giri{border-color:#2f4d48;background:#101b19}
+  .node.input{border-style:dashed;font-size:11px;padding:5px 8px}
+  .node.dim{opacity:.18;pointer-events:none}
+  .graph[data-filter="giri"] .node.wono, .graph[data-filter="giri"] .node.shared:not(.always),
+  .graph[data-filter="wono"] .node.giri,
+  .graph[data-filter="shared"] .node.wono, .graph[data-filter="shared"] .node.giri{opacity:.16}
+  #node-info{margin-top:10px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 16px;min-height:64px;font-size:14px}
+  #node-info h4{margin:0 0 4px;font-size:14px;color:var(--accent2)}
+  #node-info code{white-space:normal;word-break:break-word}
+  /* ---------- boot timeline ---------- */
+  .timeline{display:grid;grid-template-columns:290px 1fr;gap:14px;margin-top:10px}
+  @media(max-width:820px){.timeline{grid-template-columns:1fr}}
+  .steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+  .steps li{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:8px 12px;cursor:pointer;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+  .steps li .t{font-family:var(--mono);font-size:12px;color:var(--muted)}
+  .steps li.active{border-color:var(--accent);background:#122026}
+  .steps li.active .t{color:var(--accent)}
+  .steps li.done{opacity:.65}
+  .step-detail{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;min-height:200px}
+  .step-detail h3{margin:0 0 2px;font-size:18px}
+  .step-detail .when{font-family:var(--mono);font-size:12px;color:var(--accent);margin-bottom:8px}
+  .step-detail p{margin:6px 0}
+  .controls{display:flex;gap:6px;margin:10px 0 12px;align-items:center}
+  .controls button{background:#0c1012;border:1px solid var(--line);color:var(--fg);border-radius:8px;padding:5px 12px;cursor:pointer}
+  .controls button:hover{border-color:var(--accent)}
+  .bar{height:5px;background:#0a0d0f;border-radius:99px;overflow:hidden;flex:1;margin-left:8px}
+  .bar i{display:block;height:100%;width:0;background:var(--giri);transition:width .4s}
+  /* ---------- storage ---------- */
+  .disk{display:flex;gap:4px;height:92px;margin:12px 0 8px;font-size:11px}
+  .part{position:relative;border-radius:8px;padding:6px 8px;cursor:pointer;overflow:hidden;border:1px solid transparent;transition:border-color .15s}
+  .part:hover{border-color:#fff8}
+  .part b{display:block;font-size:12px}
+  .part small{color:#00000099;font-weight:600}
+  .p1{flex:0 0 5%;background:#4a6f83;color:#eaf6fb}
+  .p3{flex:0 0 44%;background:#7c6a3f;color:#fbf3dd}
+  .p4{flex:0 0 48%;background:#3f6f5e;color:#e9fbf3}
+  .p4 .subvols{display:flex;gap:3px;margin-top:5px}
+  .p4 .sv{flex:1;background:#ffffff22;border-radius:4px;padding:1px 3px;font-family:var(--mono);font-size:10px;text-align:center}
+  #disk-info{margin-top:6px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 16px;min-height:56px;font-size:14px}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--muted);font-size:12px;margin-top:4px}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:middle}
+  /* ---------- shared/unique ---------- */
+  table{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:8px}
+  th,td{text-align:left;border-bottom:1px solid var(--line);padding:6px 8px;vertical-align:top}
+  th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+  td ul{margin:0;padding-left:16px}
+  tr.hidden{display:none}
+  /* ---------- glossary ---------- */
+  details{background:var(--panel);border:1px solid var(--line);border-radius:9px;margin:6px 0;padding:0 14px}
+  details[open]{padding-bottom:10px}
+  summary{cursor:pointer;padding:9px 0;font-weight:600}
+  summary::marker{color:var(--accent)}
+  .two{columns:2;column-gap:18px}
+  @media(max-width:820px){.two{columns:1}}
+  footer{padding:26px 24px 40px;color:var(--muted);font-size:13px;max-width:1280px;margin:0 auto}
+  .warn{color:var(--danger)}
+  .ok{color:var(--ok)}
+  .muted{color:var(--muted)}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Two computers, one repo — ELI5</h1>
+  <p class="sub">What <code>nix-configs</code> actually does on <b>wono</b> (MacBook Air M3, macOS) and <b>giri</b> (Panasonic CF-FV1, NixOS). Click the boxes, play the boot sequence, poke the disk.</p>
+  <div class="chips">
+    <span class="chip">branch <b>nixos</b> / <b>nixos-docs</b></span>
+    <span class="chip">wono: <b>nix-darwin + home-manager + homebrew</b></span>
+    <span class="chip">giri: <b>NixOS</b> · niri + Mandara + Airlock · homed · ephemeral root · Lanzaboote</span>
+    <span class="chip">status: VM-verified · real install pending</span>
+  </div>
+</header>
+
+<main>
+
+<!-- 1. machines -->
+<section id="machines">
+  <h2><span class="n">01</span>The two computers</h2>
+  <p class="lead">A <b>flake</b> is a recipe file that describes complete machines. One <code>flake.nix</code> here describes both computers, plus a shared piece of "home" config that both import.</p>
+  <div class="grid2">
+    <article class="card machine wono">
+      <h3>wono <span class="tag wono">darwin</span></h3>
+      <div class="hw">MacBook Air M3 (aarch64-darwin) — the existing setup</div>
+      <ul>
+        <li><b>nix-darwin</b> = Nix's version of macOS system settings (dock, trackpad, Touch ID sudo, defaults)</li>
+        <li><b>home-manager</b> = user's dotfiles + packages (<code>modules/home/darwin.nix</code> → imports <code>common.nix</code>)</li>
+        <li><b>homebrew</b> via nix-homebrew (brews: composer, fnm, gradle, herdr, incus, libpq@16, mole, openjdk@21, pgcli, php@8.3, php-cs-fixer, rtk; casks: ghostty, orbstack, amp-app, bruno, dbeaver, postman, utm, wireshark, …)</li>
+        <li><b>sketchybar</b> bar + its wallpaper-color script; <b>omniwm</b> window manager (Lua config); launchd agent for redis</li>
+        <li>macOS-only shell bits: fnm, orbstack, php keg, <code>~/.local/bin/{rex,php,opencode}</code></li>
+        <li>llm-agent harnesses: <code>pi</code>, <code>opencode2</code> (from llm-agents flake, shared list with giri)</li>
+      </ul>
+    </article>
+    <article class="card machine giri">
+      <h3>giri <span class="tag giri">NixOS</span></h3>
+      <div class="hw">Panasonic CF-FV1 — i5-1145G7 · Iris Xe · 16 GB · 954 GB NVMe · 2160×1440 3:2 panel · AMI UEFI, TPM 2.0, Secure Boot</div>
+      <ul>
+        <li><b>hosts/giri/default.nix</b> — the whole OS recipe: boot (Lanzaboote + Plymouth mikuboot), greetd + Airlock greeter, systemd-homed, niri + Mandara, Tailscale, Docker, dconf/gsettings, default apps, xdg mime defaults</li>
+        <li><b>hosts/giri/filesystems.nix</b> — explicit mounts (by PARTLABEL) for the existing disk partitions</li>
+        <li><b>hosts/giri/impermanence.nix</b> — ephemeral root (btrfs <code>root-blank</code> rollback) + persistent <code>/persist</code> list + Docker data-root</li>
+        <li><b>hosts/giri/overlay.nix</b> + <b>patches/</b> — tiny fixes to upstream packages (airlock user discovery via userdb, niri-session warning) </li>
+        <li><b>home-manager standalone</b> (<code>homeConfigurations."imo"</code>) from <code>modules/home/linux.nix</code> → imports <code>common.nix</code>; activated at login by a systemd user service (because homed's home only exists while logged in)</li>
+        <li>Desktop: <b>niri</b> (compositor) + <b>Mandara</b> (Rust shell/bar) + <b>Airlock</b> (Material-3 Quickshell greeter under cage); apps: zen/helium/chrome, zed, loupe, papers, mpv, nautilus + sushi</li>
+      </ul>
+    </article>
+  </div>
+</section>
+
+<!-- 2. graph -->
+<section id="graph-sec">
+  <h2><span class="n">02</span>The map — click a box</h2>
+  <p class="lead">Everything flows from <code>flake.nix</code> down to the two machines and the shared <code>common.nix</code>. Use the filters to see what belongs to whom.</p>
+  <div class="filterbar" id="graffilter">
+    <button data-filter="all" class="active">Everything</button>
+    <button data-filter="shared">Shared (both)</button>
+    <button data-filter="wono">wono only</button>
+    <button data-filter="giri">giri only</button>
+  </div>
+  <div class="graph-scroll"><div class="graph" id="graph" data-filter="all">
+    <svg id="edges"></svg>
+
+    <div class="node shared" data-id="flake" style="left:30%;top:7%">
+      <b>flake.nix</b><small>the recipe — inputs + outputs</small>
+    </div>
+    <div class="node input shared" data-id="inputs" style="left:72%;top:6.5%">
+      <b>inputs (flakes)</b><small>nixpkgs · home-manager · nix-darwin · nix-homebrew · llm-agents · helix · lanzaboote · mandara · impermanence · mikuboot · zen-browser · helium-browser</small>
+    </div>
+    <div class="node input shared" data-id="overlay" style="left:72%;top:21%">
+      <b>overlays + patches</b><small>helix-from-main (both) · airlock-userdb patch (giri) · niri-session patch (giri)</small>
+    </div>
+
+    <div class="node giri" data-id="giri-out" style="left:30%;top:30%">
+      <b>nixosConfigurations.giri</b><small>the NixOS system</small>
+    </div>
+    <div class="node giri" data-id="giri-host" style="left:30%;top:45%">
+      <b>hosts/giri/default.nix</b><small>boot · greetd/Airlock · homed · niri/Mandara · packages · xdg defaults</small>
+    </div>
+    <div class="node giri" data-id="giri-fs" style="left:10%;top:60%">
+      <b>filesystems.nix</b><small>/ · /nix · /persist · /home · /boot (by PARTLABEL)</small>
+    </div>
+    <div class="node giri" data-id="giri-imp" style="left:29%;top:60%">
+      <b>impermanence.nix</b><small>root-blank rollback + /persist list + Docker</small>
+    </div>
+    <div class="node giri" data-id="giri-linux" style="left:46%;top:69%">
+      <b>modules/home/linux.nix</b><small>Linux HM: niri binds · mandara defaults service · linux pkgs</small>
+    </div>
+    <div class="node shared" data-id="common" style="left:30%;top:87%">
+      <b>modules/home/common.nix</b><small>shared user config: packages · zsh/om-my-zsh · starship · direnv · dotfiles</small>
+    </div>
+
+    <div class="node wono" data-id="wono-out" style="left:82%;top:30%">
+      <b>darwinConfigurations.wono</b><small>the macOS system</small>
+    </div>
+    <div class="node wono" data-id="wono-host" style="left:82%;top:45%">
+      <b>hosts/wono/default.nix</b><small>macOS defaults · homebrew · sketchybar · launchd</small>
+    </div>
+    <div class="node wono" data-id="wono-darwin" style="left:82%;top:69%">
+      <b>modules/home/darwin.nix</b><small>macOS HM: zsh bits · fnm · orbstack · omniwm</small>
+    </div>
+
+    <div class="node shared" data-id="dotfiles" style="left:53%;top:87%">
+      <b>dotfiles/</b><small>ghostty · helix · nvim · tmux · containers · matugen · gtk css · avatar.jpg · bg.jpg</small>
+    </div>
+    <div class="node always shared" data-id="hm-standalone" style="left:12%;top:31%">
+      <b>homeConfigurations."imo"</b><small>standalone HM — activated at login by a systemd user service on giri</small>
+    </div>
+  </div></div>
+  <div id="node-info"><span class="muted">Click any box in the map to see what it is in plain English.</span></div>
+</section>
+
+<!-- 3. boot timeline -->
+<section id="boot-sec">
+  <h2><span class="n">03</span>What happens on giri when you press power (9 steps)</h2>
+  <p class="lead">From pressing the button to a themed desktop appearing. ~23–26 s on the real laptop — and <b>17 s of that is the AMI firmware</b> before anything Nix controls starts.</p>
+  <div class="controls">
+    <button id="tl-prev">← Back</button>
+    <button id="tl-play">▶ Play</button>
+    <button id="tl-next">Next →</button>
+    <div class="bar"><i id="tl-bar"></i></div>
+    <span class="muted" id="tl-count" style="font-family:var(--mono);font-size:12px"></span>
+  </div>
+  <div class="timeline">
+    <ol class="steps" id="tl-steps"></ol>
+    <div class="step-detail" id="tl-detail"></div>
+  </div>
+</section>
+
+<!-- 4. storage -->
+<section id="disk-sec">
+  <h2><span class="n">04</span>Where your stuff lives — the NVMe of giri</h2>
+  <p class="lead">Install keeps the existing partition table and <b>only reformats p1 and p4</b> — the NTFS "Data" partition <b>stays untouched</b>. Click each block. (The other disk, <code>sda1</code> "Komik" 466 G USB, is also untouched.)</p>
+  <div class="disk" id="diskm">
+    <div class="part p1" data-part="p1"><b>p1 · 3 G</b><small>vfat ESP</small></div>
+    <div class="part p3" data-part="p3"><b>p3 · 452.9 G</b><small>NTFS "Data" — KEPT</small></div>
+    <div class="part p4" data-part="p4">
+      <b>p4 · 498 G</b><small>btrfs (was LUKS)</small>
+      <div class="subvols">
+        <div class="sv" data-part="sv-root">/root</div>
+        <div class="sv" data-part="sv-nix">/nix</div>
+        <div class="sv" data-part="sv-persist">/persist</div>
+        <div class="sv" data-part="sv-home">/home</div>
+      </div>
+    </div>
+  </div>
+  <div class="legend">
+    <span><i class="dot" style="background:#4a6f83"></i>reformatted at install</span>
+    <span><i class="dot" style="background:#7c6a3f"></i>untouched</span>
+    <span><i class="dot" style="background:#3f6f5e"></i>reformatted, gets subvolumes</span>
+  </div>
+  <div id="disk-info"><span class="muted">Click a partition or subvolume.</span></div>
+</section>
+
+<!-- 5. shared vs unique -->
+<section id="table-sec">
+  <h2><span class="n">05</span>Shared vs unique (what's in the repo)</h2>
+  <p class="lead">“Share whatever possible with the Mac” — anything that builds on macOS lives in <code>common.nix</code>; the rest is per-machine.</p>
+  <div class="filterbar" id="tblfilter">
+    <button data-filter="all" class="active">All rows</button>
+    <button data-filter="shared">Shared</button>
+    <button data-filter="giri">giri</button>
+    <button data-filter="wono">wono</button>
+  </div>
+  <table id="tbl">
+    <thead><tr><th style="width:130px">Scope</th><th>What</th></tr></thead>
+    <tbody>
+      <tr data-filter="shared">
+        <td><span class="tag shared">shared</span></td>
+        <td><b>Packages</b> (<code>common.nix</code>): git, helix (flakes, main) · file, unzip, zip, _7zz, tree · fd, ripgrep, htop, lsof, bc, xxd, dnsutils, pciutils, usbutils, whois · ffmpeg, imagemagick, fastfetch · nix-tree, nix-index · gcc, gnumake, pkg-config · mise, wakeonlan, obs-studio · maple-mono.NF fonts · llm-agents <b>pi</b>, <b>opencode2</b> (shared list) · plus the pre-existing set: aria2, bat, btop, cloudflared, dive, fzf, glab, glow, grpcurl, hey, httpie, iperf3, just, jq, matugen, jwt-cli, redis, uv, watch, wget, yt-dlp, prettyping, scrcpy</td>
+      </tr>
+      <tr data-filter="shared">
+        <td><span class="tag shared">shared</span></td>
+        <td><b>Shell &amp; tools</b>: zsh + oh-my-zsh (docker, history-substring-search, zsh-autosuggestions, zsh-syntax-highlighting, fzf), starship prompt, direnv + nix-direnv (HM modules), <code>~/.local/bin</code> on PATH, FZF_BASE, <code>~/.local/bin/7z</code> alias</td>
+      </tr>
+      <tr data-filter="shared">
+        <td><span class="tag shared">shared</span></td>
+        <td><b>Dotfiles</b> (<code>dotfiles/</code>): ghostty, helix, nvim, tmux, containers, matugen config, gtk-4.0/gtk.css, avatar.jpg, bg.jpg + sketchybar/omniwm (darwin only)</td>
+      </tr>
+      <tr data-filter="giri">
+        <td><span class="tag giri">giri</span></td>
+        <td><b>OS &amp; boot</b>: Lanzaboote (Secure Boot, existing sbctl keys, configurationLimit 3) · Plymouth mikuboot + quiet boot (<code>consoleLogLevel=0</code>) · greetd + <b>Airlock</b> greeter under cage · seatd · <code>hardware.bluetooth</code>, <code>hardware.enableRedistributableFirmware</code>, zramSwap</td>
+      </tr>
+      <tr data-filter="giri">
+        <td><span class="tag giri">giri</span></td>
+        <td><b>Storage / users</b>: systemd-homed (LUKS2 btrfs /home/imo.home, unlocked at login) · impermanence rollback unit (<code>root-blank</code>) + <code>/persist</code> list · Docker (btrfs driver, data-root <code>/persist/var/lib/docker</code>) · filesystems.nix (by PARTLABEL; p3 NTFS not referenced)</td>
+      </tr>
+      <tr data-filter="giri">
+        <td><span class="tag giri">giri</span></td>
+        <td><b>Desktop</b>: niri (HM module, keybinds, eDP-1 scale 1.25) · Mandara (systemd service, HM module) · Airlock (Quickshell/M3, patched userdb discovery, /usr/share session symlinks) · AirLlock avatar/wallpaper symlinks in <code>/var/cache/astra-airlock</code> · Mandara ↔ greeter wallpaper bridge (<code>/var/lib/mandara-login</code> persisted)</td>
+      </tr>
+      <tr data-filter="giri">
+        <td><span class="tag giri">giri</span></td>
+        <td><b>Apps &amp; defaults</b>: chrome (nixpkgs), zen, helium (flakes), zed-editor, loupe, papers, mpv, nautilus, sushi · xdg mime defaults (image→Loupe, pdf→Papers, video→mpv, dir→Nautilus, web→Zen) · ghostty · <code>programs.dconf</code> + glib/gsettings-desktop-schemas + XDG_DATA_DIRS schemas path (Mandara dark/light → portal color-scheme)</td>
+      </tr>
+      <tr data-filter="giri">
+        <td><span class="tag giri">giri</span></td>
+        <td><b>Linux-only packages</b> (<code>linux.nix</code>): psmisc, gvfs, binutils, incus, wl-clipboard, playerctl, brightnessctl · <code>~/.local/bin/opencode</code> → opencode2 · mandara defaults oneshot (wallpaper only when unset, file_manager=nautilus only when unset)</td>
+      </tr>
+      <tr data-filter="wono">
+        <td><span class="tag wono">wono</span></td>
+        <td><b>macOS system</b>: nix-darwin defaults (dock, trackpad, menubar, Touch ID sudo) · nix-homebrew taps/brews/casks · sketchybar (+ wallpaper-colors) · launchd redis · omniwm (Lua config)</td>
+      </tr>
+      <tr data-filter="wono">
+        <td><span class="tag wono">wono</span></td>
+        <td><b>macOS user</b> (<code>darwin.nix</code>): fnm, ssh-add apple keychain, Android SDK, orbstack, rex/php/opencode symlinks, omniwm settings seeding (real file + wallpaper colors)</td>
+      </tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- 6. glossary -->
+<section id="glossary">
+  <h2><span class="n">06</span>Plain-English glossary</h2>
+  <div class="two">
+    <details><summary>Flake (flake.nix)</summary><p>A folder with a <code>flake.nix</code> that pins all dependencies (<code>flake.lock</code>) and describes machines as <code>nixosConfigurations.X</code> / <code>darwinConfigurations.X</code>. Repro­ducible: anyone with the same flake builds the same system. Here also <code>homeConfigurations."imo"</code> for giri's standalone HM.</p></details>
+    <details><summary>Module (a .nix file)</summary><p>A NixOS / nix-darwin "settings plugin": a function returning <code>{ options…; config… }</code> that gets merged with all other modules. e.g. <code>hosts/giri/default.nix</code> sets <code>services.tailscale.enable = true;</code> and that is the whole config.</p></details>
+    <details><summary>Home-Manager (HM)</summary><p>Nix-based config for the <b>user</b> (dotfiles, packages, zsh, …). On wono it runs as the NixOS-style module (<code>home-manager.users.ulatbulu</code>). On giri it's <b>standalone</b> (<code>homeConfigurations."imo"</code>) and activated by a systemd <i>user</i> service at login — because the encrypted homed home only exists while you're logged in and the HM NixOS module would clash with the homed user.</p></details>
+    <details><summary>common.nix (shared)</summary><p><code>modules/home/common.nix</code> is imported by both <code>darwin.nix</code> and <code>linux.nix</code> — so anywhere that runs on macOS too lives here (CLI tools, zsh, starship, dotfiles, direnv, the shared harness list).</p></details>
+    <details><summary>Overlay + patch</summary><p>An <b>overlay</b> tweaks nixpkgs for this flake: e.g. <code>helix</code> → built from upstream main, <code>airlock</code> → patched, <code>niri</code> → patched script. A <b>patch</b> (<code>hosts/giri/patches/</code>) is a diff applied at build time (Airlock user discovery via <code>userdbctl</code> because homed users aren't in <code>/etc/passwd</code>).</p></details>
+    <details><summary>Impermanence / ephemeral root</summary><p>Every book, <code>/</code> is thrown away and recreated from a btrfs snapshot called <code>root-blank</code>. Only <code>/nix</code> (the store), <code>/persist</code> (list in <code>impermanence.nix</code>: docker, logs, systemd, tailscale, wifi…) and <code>/home</code> survive.</p></details>
+    <details><summary>systemd-homed</summary><p>A user account whose home is a <b>LUKS2-encrypted btrfs image</b> (<code>/home/imo.home</code>), unlocked with the login password and unmounted at logout. No full-disk LUKS; the rest of the disk is plain btrfs. Side effect: user has a dynamic UID (e.g. 60093) and isn't in <code>/etc/passwd</code>.</p></details>
+    <details><summary>Secure Boot &amp; Lanzaboote</summary><p>Firmware checks the signature of what it boots. <b>Lanzaboote</b> builds one signed "UKI" (kernel+initrd+cmdline) per generation using the <b>same sbctl keys Omarchy enrolled</b> (<code>/var/lib/sbctl</code>), so Secure Boot stays enabled. Boot entries live on the ESP.</p></details>
+    <details><summary>Plymouth (mikuboot)</summary><p>The boot splash image shown while the system initialises. Theme <code>mikuboot</code>; combined with <code>quiet</code>/<code>loglevel=0</code> so no text appears.</p></details>
+    <details><summary>greetd + Airlock</summary><p><b>greetd</b> is a tiny login daemon. It starts <b>cage</b> (minimal Wayland kiosk) running <b>Airlock</b> — a Material-3 login screen written in QML/Quickshell — on tty1. Type password once → niri starts. PAM handshake also unlocks homed.</p></details>
+    <details><summary>niri + Mandara</summary><p><b>niri</b> = a scrollable-tiling Wayland compositor (the window manager). <b>Mandara</b> = a Rust desktop shell for it: bar, clock, dock, launcher, lock screen, wallpaper picker, Studio settings. Wallpapers in <code>~/Pictures/Wallpapers</code>; the current one is shared to the greeter via <code>/var/lib/mandara-login/wallpapers/imo.jpg</code>.</p></details>
+    <details><summary>Root device by PARTLABEL</summary><p>Instead of <code>/dev/nvme0n1p4</code> (number can change) the config refers to the GPT partition <b>label</b> <code>disk-main-root</code> / <code>disk-main-ESP</code>. Set once with <code>sgdisk -c 1:disk-main-ESP -c 4:disk-main-root /dev/nvme0n1</code>. The Windows/NTFS "Data" partition (<code>p3</code>) isn't referenced at all → never touched.</p></details>
+    <details><summary>Why no full-disk LUKS?</summary><p>User wants easy resizing / possible dual-boot. Only <code>/home</code> is encrypted (homed). Trade-off: <code>/persist</code> (docker volumes, logs, ssh host keys, wifi) is plaintext — documented in <code>hosts/giri/CAVEATS.md</code>.</p></details>
+    <details><summary>Docker here</summary><p><code>virtualisation.docker</code> with the <b>btrfs storage driver</b> (overlay2 doesn't work on btrfs) and <code>data-root = "/persist/var/lib/docker"</code> so containers/images/volumes survive the root wipe; <code>docker-compose</code> and <code>buildx</code> included.</p></details>
+    <details><summary>llm-agents flake</summary><p>Numtide's collection of AI coding agent CLIs. Shared list <code>llmHarnesses = [ pi opencode2 ]</code> → installed on both machines (on giri <code>opencode2</code> is aliased to <code>~/.local/bin/opencode</code>). Served from <code>cache.numtide.com</code> (the input must not follow nixpkgs or the cache misses).</p></details>
+    <details><summary>Tailscale</summary><p>VPN mesh; client mode, UDP 41641 open, state in <code>/persist/var/lib/tailscale</code>; authenticate once with <code>sudo tailscale up</code>.</p></details>
+    <details><summary>What changed recently</summary><p>disko removed → <code>filesystems.nix</code> (same mounts, evaluated identical). Install keeps the GPT and only reformats p1 (ESP 3 G, vfat) + p4 (btrfs 498 G) — the NTFS <b>Data</b> partition stays.</p></details>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  Generated from the repo <code>nix-configs</code> (branch <code>nixos-docs</code>) — see <code>docs/ARCHITECTURE.md</code>, <code>docs/STATE.md</code>, <code>docs/RUNBOOK-REAL-INSTALL.md</code>, <code>docs/VM-LAB.md</code>, <code>docs/GOTCHAS.md</code>, <code>docs/PREFERENCES.md</code>, and <code>hosts/giri/CAVEATS.md</code>.<br>
+  Status: VM-validated (906d036 + later refactors); real-machine install pending (USB ready). Boot times: VM ~6 s; laptop firmware alone ~17 s (measured) → total ~23–26 s.
+</footer>
+
+<script>
+/* ---------------- graph: edges + info ---------------- */
+const nodeInfo = {
+  flake:   "<h4>flake.nix</h4>One file at the repo root. <code>inputs</code> = pinned dependencies (flakes); <code>outputs</code> = the machine recipes. Running <code>nixos-rebuild switch --flake .#giri</code> makes NixOS from <code>nixosConfigurations.giri</code>. <code>nixConfig</code> adds the Numtide binary cache for llm-agents.",
+  inputs:  "<h4>inputs (flakes)</h4><b>nixpkgs</b> (unstable) + <b>home-manager</b> + <b>nix-darwin</b> are the base. giri adds <b>lanzaboote</b> (Secure Boot), <b>mandara</b>, <b>impermanence</b>, <b>mikuboot</b> (Plymouth theme). Both use <b>llm-agents</b> (pi/opencode harnesses), <b>helix</b> (main branch), and giri also <b>zen-browser</b> and <b>helium-browser</b>. (disko was dropped.)",
+  overlay: "<h4>overlays + patches</h4><code>helixOverlay</code> (in flake.nix) makes <code>pkgs.helix</code> the main-branch build on both hosts. <code>hosts/giri/overlay.nix</code> patches <b>airlock</b> (reads <code>userdbctl</code> so homed user <b>imo</code> shows up) and <b>niri</b> (an <code>symlinkJoin</code> copy of niri whose <code>niri-session</code> redirects the deprecated <code>systemctl --user import-environment</code> warning). Applied to both giri system pkgs and the standalone HM's pkgs.",
+  "giri-out": "<h4>nixosConfigurations.giri</h4>The NixOS machine. Modules: <code>hosts/giri/{default,filesystems,impermanence}.nix</code> + lanzaboote/mandara/impermanence/mikuboot modules. <code>specialArgs</code> carries the hm activation, zen/helium packages, llm-agents set, the helix overlay and the airlock/niri overlay.",
+  "giri-host": "<h4>hosts/giri/default.nix</h4>The OS recipe: <b>boot</b> (systemd-boot off → Lanzaboote, pkiBundle <code>/var/lib/sbctl</code>, <code>configurationLimit = 3</code>; Plymouth <code>mikuboot</code>; kernelParams quiet etc; initrd modules), <b>greetd</b> running <b>cage → Airlock</b> with stderr redirected, <b>seatd</b>, greeter user in video/input, <b>systemd-homed</b> + a <code>homed-user-setup</code> oneshot, <b>niri/Mandara</b> modules, <b>Tailscale</b>, <b>hardware.bluetooth</b>, <b>sushi</b>, <b>dconf</b>+gsettings+schemas for Mandara's colour scheme, <b>systemPackages</b> (chrome, zed, loupe, papers, mpv, nautilus, sbctl, ghostty, zen, helium, pi, opencode2…), <b>xdg.mime.defaultApplications</b>, a systemd <i>user</i> service for HM activation at login, and systemd user service <code>mandara-wallpaper</code> (seeds wallpaper &amp; file manager if unset).",
+  "giri-fs": "<h4>hosts/giri/filesystems.nix</h4>Explicit <code>fileSystems</code>: <code>/</code>, <code>/nix</code>, <code>/persist</code>, <code>/home</code> on <code>/dev/disk/by-partlabel/disk-main-root</code> (btrfs subvols, <code>compress=zstd,noatime</code>) and <code>/boot</code> on <code>disk-main-ESP</code> (vfat, umask 0077). NixOS adds <code>x-initrd.mount</code> itself to /, /nix, /persist. This replaced <code>disko.nix</code> (disko dropped). The NTFS Data partition isn't mentioned → safe.",
+  "giri-imp": "<h4>hosts/giri/impermanence.nix</h4>A custom initrd unit deletes the btrfs subvol <code>/root</code> and snapshots <code>root-blank</code> into it on every boot → <code>/</code> is fresh each boot, while <code>/nix</code>, <code>/persist</code> and <code>/home</code> persist. The <code>/persist</code> list keeps: <code>/var/lib/nixos</code> (UID map), <code>/var/log</code>, <code>/var/lib/systemd</code> (homed records), NetworkManager, bluetooth, tailscale, mandara-login wallpaper, machine-id, ssh host keys, etc. Docker: btrfs driver + <code>data-root=/persist/var/lib/docker</code>.",
+  "giri-linux": "<h4>modules/home/linux.nix</h4>Linux-only Home-Manager config: imports <code>common.nix</code>; HM packages <code>psmisc, gvfs, binutils, incus, wl-clipboard, playerctl, brightnessctl</code>; niri HM module (keybinds Super+D launcher, Super+L lock, Super+Return fullscreen, eDP-1 scale 1.25, include mandara's generated niri.kdl); mandara HM module with systemd; <code>~/.face</code>/<code>~/.face.icon</code> ← avatar.jpg; <code>~/Pictures/Wallpapers/bg.jpg</code> ← bg.jpg; <code>~/.local/bin/opencode</code> → opencode2; systemd user oneshot <code>mandara-wallpaper</code> that sets default wallpaper only if <code>\"path\": null</code> and <code>[apps] file_manager = nautilus</code> only if empty.",
+  "wono-out": "<h4>darwinConfigurations.wono</h4>The macOS machine: nix-darwin + home-manager (as nix-darwin module, <code>home-manager.users.ulatbulu</code> → <code>modules/home/darwin.nix</code>) + nix-homebrew. Also gets <code>helixOverlay</code> so <code>pkgs.helix</code> = main build. llm-agent packages installed at the system level too.",
+  "wono-host": "<h4>hosts/wono/default.nix</h4>macOS system: system.defaults (dock, trackpad, menubar, Touch ID sudo), users.ulatbulu, <b>sketchybar</b> (extra pkg jq), <b>launchd</b> redis agent, <b>nix-homebrew</b> — taps (tinycast, anomalyco, whatcable, tether), brews (composer, fnm, gradle, herdr, incus, libpq@16, mole, openjdk@21, pgcli, php@8.3, php-cs-fixer, rtk), casks (ghostty, orbstack, amp-app, bruno, dbeaver, dbx, devtoys, fonts, postman, tether, tinycast, utm, whatcable, wifiman, wireshark).",
+  "wono-darwin": "<h4>modules/home/darwin.nix</h4>macOS user config (imports <code>common.nix</code>): fnm env, ssh-add keychain, Android SDK path, libpq, bun, orbstack init, sketchybar config, omniwm settings (seeded as a real file; wallpaper-colors script), <code>~/.local/bin/{rex,php,opencode}</code>, matugen sketchybar template.",
+  common:  "<h4>modules/home/common.nix</h4>The <b>shared</b> user config imported by both hosts. Packages that are portable (git, helix, archive/search tools, ffmpeg, imagemagick, fastfetch, nix-tree/index, gcc/gnumake/pkg-config, mise/wakeonlan/obs-studio, fonts, LLM harnesses pi+opencode2, and the legacy set aria2/bat/btop/cloudflared/dive/fzf/glab/glow/…), zsh + oh-my-zsh, starship, direnv+nix-direnv, sessionPath, and dotfiles links (.config/{ghostty,nvim,helix,tmux,containers,matugen}, ~/.local/bin/7z).",
+  dotfiles:"<h4>dotfiles/</h4>Plain config files in the repo, symlinked into the home by HM: ghostty, helix, nvim, tmux, containers, matugen, gtk-4.0/gtk.css, avatar.jpg, bg.jpg (plus darwin-only sketchybar/omniwm). Old Helix config at least explainable: plain config files. Also explains the wallpaper/avatar shared to greeter.",
+  "hm-standalone": "<h4>homeConfigurations.\"imo\" (standalone HM)</h4>Because giri uses systemd-homed (user isn't in <code>/etc/passwd</code>, home exists only while logged in), HM's NixOS module can't be used (it would write <code>users.users.imo</code> and activate at boot). Instead it's a standalone home-manager configuration with its own <code>pkgs</code> (<code>giriPkgs</code>, which includes the overlays). A systemd user service runs <code>activate</code> at each login (with nix in PATH), then reloads systemd and restarts mandara's wallpaper service."
+};
+
+(() => {
+  const g = document.getElementById('graph');
+  const svg = document.getElementById('edges');
+  const nodes = [...g.querySelectorAll('.node')];
+  const ids = Object.fromEntries(nodes.map(n => [n.dataset.id, n]));
+  const edges = [
+    ['flake','giri-out'], ['flake','wono-out'], ['flake','hm-standalone'],
+    ['inputs','flake'], ['inputs','overlay'], ['overlay','giri-host'], ['overlay','wono-darwin'],
+    ['giri-out','giri-host'], ['giri-host','giri-fs'], ['giri-host','giri-imp'],
+    ['giri-host','giri-linux'], ['giri-imp','giri-fs'],
+    ['wono-out','wono-host'], ['wono-host','wono-darwin'],
+    ['giri-linux','common'], ['wono-darwin','common'], ['common','dotfiles'], ['giri-host','dotfiles']
+  ];
+  function drawEdges(){
+    const r = g.getBoundingClientRect();
+    svg.setAttribute('viewBox', `0 0 ${r.width} ${r.height}`);
+    svg.innerHTML = edges.map(([a,b])=>{
+      const A = ids[a], B = ids[b];
+      if(!A || !B) return '';
+      const ra = A.getBoundingClientRect(), rb = B.getBoundingClientRect();
+      const x1 = ra.left+ra.width/2 - r.left, y1 = ra.top+ra.height/2 - r.top;
+      const x2 = rb.left+rb.width/2 - r.left, y2 = rb.top+rb.height/2 - r.top;
+      const mx = (x1+x2)/2, my = (y1+y2)/2 + Math.min(30, Math.abs(x2-x1)*0.12);
+      const dim = (A.classList.contains('dim')||B.classList.contains('dim'))?'opacity=".12"':'';
+      return `<path d="M${x1},${y1} Q${mx},${my} ${x2},${y2}" ${dim} data-a="${a}" data-b="${b}"/>`;
+    }).join('');
+  }
+  nodes.forEach(n => n.addEventListener('click', ()=>{
+    nodes.forEach(x=>x.classList.remove('sel'));
+    n.classList.add('sel');
+    const d = nodeInfo[n.dataset.id] || `<h4>${n.dataset.id}</h4>`;
+    document.getElementById('node-info').innerHTML = d;
+  }));
+  const filterBtns = document.getElementById('graffilter').querySelectorAll('button');
+  filterBtns.forEach(b => b.addEventListener('click', ()=>{
+    filterBtns.forEach(x=>x.classList.remove('active')); b.classList.add('active');
+    const f = b.dataset.filter; g.dataset.filter = f;
+    nodes.forEach(n=>{
+      const k = n.classList.contains('wono')?'wono':n.classList.contains('giri')?'giri':'shared';
+      const show = f==='all' || k===f || (f==='shared' && k==='shared') || (f==='giri' && n.classList.contains('always'));
+      n.classList.toggle('dim', !show && !(k==='shared' && f!=='all' && !n.classList.contains('always')));
+      // simpler: dim nodes whose kind is excluded
+      if(f!=='all'){
+        const excl = (f==='giri' && k==='wono') || (f==='wono' && k==='giri') || (f==='shared' && k!=='shared');
+        n.classList.toggle('dim', excl);
+      } else n.classList.remove('dim');
+    });
+    drawEdges();
+  }));
+  addEventListener('resize', drawEdges);
+  setTimeout(drawEdges, 30); drawEdges();
+})();
+
+/* ---------------- boot timeline ---------------- */
+const tl = [
+  {t:"~17 s", title:"Firmware (AMI Aptio UEFI)", text:"The laptop's own brain wakes up: memory training, Intel ME, EC handshake (keyboard/touchpad), TPM self-test + Secure Boot checks. <b>Measured 17.2 s</b> — it's the biggest chunk of the boot and the OS can't change it. (Omarchy's 32.9 s boot was 17.2 fw + 1.4 loader + 11.5 kernel incl. your LUKS passphrase typing + 2.8 userspace.)"},
+  {t:"~1.5 s", title:"Lanzaboote → signed UKI", text:"The firmware loads one file from the ESP: a <b>UKI</b> (kernel + initrd + cmdline, signed with the sbctl <code>db</code> key — the same keys Omarchy enrolled). Secure Boot verifies the signature and hands over. <code>configurationLimit = 3</code> keeps the ESP from filling."},
+  {t:"~2.5 s", title:"Kernel + systemd stage-1 initrd", text:"Minimal initrd loads btrfs + nvme, mounts from the <code>disk-main-root</code> PARTLABEL, and runs the <b>rollback unit</b>: delete btrfs subvol <code>/root</code>, snapshot <code>root-blank</code> → <code>root</code> (~30 ms) → the root filesystem is factory-fresh on every boot. <b>Plymouth</b> shows the <code>mikuboot</code> splash with no text (quiet + <code>consoleLogLevel = 0</code>)."},
+  {t:"~2.5 s", title:"Airlock greeter (greetd → cage)", text:"greetd starts <b>cage</b> (tiny Wayland kiosk) running <b>Airlock</b> — the Material 3 login card drawn with Quickshell/QML — on tty1. It shows user <b>imo</b> (found via userdbctl patch), the session picker (Niri), avatar from the repo and the blurred wallpaper that Mandara shared last time (<code>/var/lib/mandara-login/wallpapers/imo.jpg</code>)."},
+  {t:"you type", title:"Password → systemd-homed unlock", text:"PAM (`pam_systemd_home`) asks <b>systemd-homed</b> to unlock <code>/home/imo.home</code> — a LUKS2 image with a btrfs filesystem inside — and mount it at <code>/home/imo</code>. That's the only encrypted part of the disk (no full-disk LUKS)."},
+  {t:"~1 s", title:"niri + Mandara start", text:"greetd launches <code>niri-session</code> (the info wipes <code>~/.zshenv</code> cargo guard + patched niri-session keep the console quiet). <b>niri</b> takes DRM and starts <b>Mandara</b> (writes <code>~/.config/mandara/generated/niri.kdl</code>), which draws the bar, clock, dock, launcher, and wallpaper."},
+  {t:"~1–2 s", title:"Home-Manager activates (user service)", text:"A systemd <i>user</i> oneshot service runs the standalone HM <code>activate</code>: links <code>~/.config/{ghostty,helix,nvim,tmux,ghostty,containers,matugen}</code>, <code>~/.face</code>, <code>~/Pictures/Wallpapers/bg.jpg</code>, <code>~/.local/bin/opencode</code>, installs the HM package profile. Then daemon-reload + restart mandara."},
+  {t:"~1 s", title:"Mandara defaults oneshot", text:"<code>mandara-wallpaper.service</code> waits for Mandara then: if wallpaper <code>path</code> is null → <code>mandara msg wallpaper set bg.jpg</code>; if <code>[apps] file_manager</code> is empty → <code>nautilus</code> (so Studio's “Open folder” spawns it directly; the portal's OpenURI rejects file://). Only-when-unset → your Studio changes stick."},
+  {t:"later", title:"Day to day", text:"Rebuilds: <code>nixos-rebuild boot --flake .#giri</code> then reboot (Lanzaboote signs a new UKI; old gens pruned to 3; pick old gen at boot if needed). Every boot resets <code>/</code> from <code>root-blank</code>; <code>/nix</code>, <code>/persist</code>, <code>/home</code> last. Docker data-root on <code>/persist/var/lib/docker</code>. Tailscale state on <code>/persist/var/lib/tailscale</code>."}
+];
+(() => {
+  const stepsEl = document.getElementById('tl-steps');
+  const detailEl = document.getElementById('tl-detail');
+  const bar = document.getElementById('tl-bar');
+  const count = document.getElementById('tl-count');
+  let cur = 0, timer = null;
+  stepsEl.innerHTML = tl.map((s,i)=>`<li data-i="${i}"><span>${s.title}</span><span class="t">${s.t}</span></li>`).join('');
+  const items = [...stepsEl.querySelectorAll('li')];
+  function show(i){
+    cur = Math.max(0, Math.min(tl.length-1, i));
+    items.forEach((li,j)=>{
+      li.classList.toggle('active', j===cur);
+      li.classList.toggle('done', j<cur);
+    });
+    const s = tl[cur];
+    detailEl.innerHTML = `<h3>${s.title}</h3><div class="when">${s.t}</div><p>${s.text}</p>`;
+    bar.style.width = ((cur+1)/tl.length*100)+'%';
+    count.textContent = `${cur+1} / ${tl.length}`;
+  }
+  items.forEach(li=>li.addEventListener('click',()=>{stop(); show(+li.dataset.i);}));
+  document.getElementById('tl-prev').onclick = ()=>{stop(); show(cur-1);};
+  document.getElementById('tl-next').onclick = ()=>{stop(); show(cur+1);};
+  const playBtn = document.getElementById('tl-play');
+  function stop(){ running=false; clearInterval(timer); playBtn.textContent='▶ Play'; }
+  let running=false;
+  playBtn.onclick = ()=>{
+    if(running){ stop(); return; }
+    running = true; playBtn.textContent='⏸ Pause';
+    timer = setInterval(()=>{
+      if(cur >= tl.length-1){ stop(); return; }
+      show(cur+1);
+    }, 2600);
+  };
+  show(0);
+})();
+
+/* ---------------- disk ---------------- */
+const diskInfo = {
+  p1: "<b>nvme0n1p1 — 3 G vfat (ESP)</b> → <code>/boot</code> (PARTLABEL <code>disk-main-ESP</code>). Old Omarchy ESP; <b>reformatted</b> at install (<code>mkfs.vfat -F32</code>) and kept at 3 G — plenty of room for Lanzaboote's UKIs (stub + kernel + initrd per generation, referenced as <code>EFI/Linux/nixos-generation-*.efi</code> + <code>EFI/nixos/kernel-*.efi</code> / <code>initrd-*.efi</code>).",
+  p3: "<b>nvme0n1p3 — 452.9 G NTFS “Data”</b> — <span class='ok'>KEPT</span>. Not referenced anywhere in the config; the install never touches it (GPT untouched + no mkfs on p3). PARTUUID <code>62489024-ca3b-460b-8730-8ac98744724f</code>. Mount manually if needed: <code>sudo mount -o ro /dev/nvme0n1p3 /mnt/data</code>.",
+  p4: "<b>nvme0n1p4 — 498 G btrfs</b> → PARTLABEL <code>disk-main-root</code>. Was the Omarchy LUKS root; wiped (<code>wipefs -a</code> + <code>mkfs.btrfs -f</code>) and given 4 subvolumes: root, nix, persist, home (all <code>compress=zstd,noatime</code>). No LUKS: encryption is only for the homed home image inside /home.",
+  "sv-root": "<b>subvol /root</b> → mounted at <code>/</code>. <b>Ephemeral</b>: deleted and re-snapshotted from <code>root-blank</code> on every boot by the rollback initrd unit (~30 ms). If you break something in <code>/etc</code> etc., a reboot fixes it unless it's persisted.",
+  "sv-nix": "<b>subvol /nix</b> → <code>/nix</code>. The Nix store = all packages + system generations. Persistent (never rolled back) so upgrades/rollbacks work.",
+  "sv-persist": "<b>subvol /persist</b> → <code>/persist</code> and <b>bind-mounted</b> into the fresh root at paths in <code>impermanence.nix</code>: <code>/var/lib/nixos</code>, <code>/var/log</code>, <code>/var/lib/systemd</code>, NetworkManager, bluetooth, tailscale, <code>/var/lib/mandara-login</code> (greeter wallpaper), <code>/root/.ssh</code>, machine-id, ssh host keys… plus Docker's <code>data-root</code> (<code>/persist/var/lib/docker</code>). Plaintext (no LUKS).",
+  "sv-home": "<b>subvol /home</b> → <code>/home</code>, persistent. Contains the homed home <b>image</b> <code>/home/imo.home</code> (a LUKS2+btrfs file ~24 GB) that systemd-homed unlocks with your password and mounts as <code>/home/imo</code> only while you're logged in. Also <code>~/Pictures/Wallpapers/bg.jpg</code> (HM), <code>~/.config/*</code> (HM), etc."
+};
+(() => {
+  const info = document.getElementById('disk-info');
+  document.querySelectorAll('.part,.sv').forEach(el => el.addEventListener('click', e=>{
+    e.stopPropagation();
+    info.innerHTML = diskInfo[el.dataset.part] || '';
+  }));
+})();
+
+/* ---------------- table filter ---------------- */
+document.getElementById('tblfilter').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{
+  document.getElementById('tblfilter').querySelectorAll('button').forEach(x=>x.classList.remove('active'));
+  b.classList.add('active');
+  const f = b.dataset.filter;
+  document.querySelectorAll('#tbl tbody tr').forEach(tr=>{
+    tr.classList.toggle('hidden', f!=='all' && tr.dataset.filter!==f);
+  });
+}));
+</script>
+</body>
+</html>
