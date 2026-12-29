@@ -168,6 +168,9 @@
   services.rex.enable = true;    # rex server (terminal workspace manager), CLI for all users
   services.fprintd.enable = true;  # fingerprint auth (Synaptics 06cb:00c6); enroll with `fprintd-enroll`
 
+  # Passwordless sudo for the `wheel` group (imo is a member).
+  security.sudo.wheelNeedsPassword = false;
+
   # Airlock assumes Arch layouts: /usr/share/*-sessions. On NixOS sessions live
   # in the displayManager sessionData store dir — link the session dirs into
   # /usr/share for the greeter. (The user is a normal declarative user now, so
