@@ -12,8 +12,12 @@
       # see CAVEATS: without this the ESP accumulates a UKI + initrd per gen
       configurationLimit = 3;
     };
-    # Plymouth disabled for debugging (console is directly visible).
-    plymouth.enable = false;
+    # Boot splash (mikuboot plymouth theme)
+    plymouth = {
+      enable = true;
+      theme = "mikuboot";
+      themePackages = [ pkgs.mikuboot ];
+    };
     # VM testing: video=Virtual-1 gives the virtio-gpu output a 2160x1440 mode
     kernelParams = [
       "console=tty0"
@@ -24,7 +28,6 @@
       # `integrity` keeps Secure Boot but allows bpf().
       "lockdown=integrity"
     ];
-    initrd.kernelModules = [ "nvme" "nvme_core" ];  # force-load: reliable root device detection
     initrd.availableKernelModules = [
       "nvme" "nvme_core" "sd_mod" "sr_mod"        # internal NVMe
       "virtio_pci" "virtio_blk" "virtio_scsi" "virtio_net" # VM testing
