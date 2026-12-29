@@ -38,7 +38,7 @@
   users.users.imo = {
     isNormalUser = true;
     home = "/home/imo";
-    extraGroups = [ "wheel" "networkmanager" "video" "audio" "docker" ];
+    extraGroups = [ "wheel" "networkmanager" "video" "audio" "docker" "input" ];
     shell = pkgs.zsh;
     # placeholder password — replace with your own via `openssl passwd -6 <pw>`
     hashedPassword = "$6$q4cELhiLqzB6U39M$iG1ffETSYUjMcU47xBxZ5ncOwSSntpTiOtnide8Y1exXVrzH1Wzh.HatFu/jg5GQ6Fq/uHYaeeatA4FCPpsvL/";
@@ -115,11 +115,22 @@
   services.gnome.sushi.enable = true;               # Nautilus previewer (org.gnome.NautilusPreviewer)
   zramSwap.enable = true;
 
-  # wheelpad-go: uinput for the virtual scroll device + touchpad access
-  # (adjust ATTRS{name} to the CF-FV1's touchpad if the daemon can't find it)
+  # wheelpad-go: uinput for the virtual scroll device. imo joins the `input`
+  # group (which owns /dev/input/* and /dev/uinput here); `uaccess` can't work
+  # from 99-local.rules because it runs after 73-seat-late.rules.
   services.udev.extraRules = ''
-    KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess", OPTIONS+="static_node=uinput"
-    ACTION!="remove", SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="Synaptics TM3562-003", TAG+="uaccess"
+    KERNEL=="uinput", SUBSYSTEM=="misc", GROUP="input", MODE="0660", OPTIONS+="static_node=uinput"
+  '';
+
+  # wheelpad-go config: CF-FV1 square Synaptics touchpad (SYNA0103, 771x771).
+  environment.etc."wheelpad/config.toml".text = ''
+    [device]
+    name = "SYNA0103:00 06CB:CE53 Touchpad"
+
+    [wheelpad]
+    center_x = 385
+    center_y = 385
+    deadzone = 285.0
   '';
 
   # Tailscale — state lives in /persist/var/lib/tailscale (see impermanence.nix)
