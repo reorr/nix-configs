@@ -30,6 +30,7 @@
     initrd.availableKernelModules = [
       "nvme" "nvme_core" "sd_mod" "sr_mod"        # internal NVMe
       "tpm_crb" "tpm_tis"                          # TPM (pcrphase expects /dev/tpm0)
+      "i915"                                       # Iris Xe DRM/KMS: early Plymouth splash
       "virtio_pci" "virtio_blk" "virtio_scsi" "virtio_net" # VM testing
       "xhci_pci" "usbhid" "usb_storage" "uas"      # USB (recovery, install USB)
     ];
