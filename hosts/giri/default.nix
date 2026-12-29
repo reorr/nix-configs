@@ -166,6 +166,7 @@
   users.users.greeter.extraGroups = [ "video" "input" ];  # DRM + input for cage
   services.seatd.enable = true;  # libseat seat for cage (greeter has no logind session)
   services.rex.enable = true;    # rex server (terminal workspace manager), CLI for all users
+  services.fprintd.enable = true;  # fingerprint auth (Synaptics 06cb:00c6); enroll with `fprintd-enroll`
 
   # Airlock assumes Arch layouts: /usr/share/*-sessions. On NixOS sessions live
   # in the displayManager sessionData store dir — link the session dirs into
