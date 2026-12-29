@@ -26,16 +26,12 @@
     kernelParams = [
       "console=tty0"
       "video=Virtual-1:2160x1440@60"
-      "quiet" "systemd.show_status=false"
-      "rd.udev.log_level=0" "vt.global_cursor_default=0"
       # Secure Boot defaults lockdown to `confidentiality`, which blocks the
       # bpf() syscall that systemd's hardened services (logind, dbus-broker)
       # use for sandboxing -> "Failed to spawn: Operation not permitted".
       # `integrity` keeps Secure Boot but allows bpf().
       "lockdown=integrity"
     ];
-    # NixOS appends loglevel= from this (default 4) — 0 = no kernel chatter
-    consoleLogLevel = 0;
     initrd.availableKernelModules = [
       "nvme" "nvme_core" "sd_mod" "sr_mod"        # internal NVMe
       "virtio_pci" "virtio_blk" "virtio_scsi" "virtio_net" # VM testing
@@ -44,6 +40,8 @@
   };
 
   nixpkgs.config.allowUnfree = true;  # google-chrome, claude-code, ...
+
+  users.users.root.initialPassword = "root";  # diagnostic: emergency shell access
 
   users.users.imo = {
     isNormalUser = true;
