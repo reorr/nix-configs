@@ -22,11 +22,6 @@
     kernelParams = [
       "console=tty0"
       "video=Virtual-1:2160x1440@60"
-      # Secure Boot defaults lockdown to `confidentiality`, which blocks the
-      # bpf() syscall that systemd's hardened services (logind, dbus-broker)
-      # use for sandboxing -> "Failed to spawn: Operation not permitted".
-      # `integrity` keeps Secure Boot but allows bpf().
-      "lockdown=integrity"
     ];
     initrd.availableKernelModules = [
       "nvme" "nvme_core" "sd_mod" "sr_mod"        # internal NVMe
