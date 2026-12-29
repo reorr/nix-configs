@@ -1,7 +1,7 @@
 { pkgs, utils, ... }:
 
 let
-  rootDevice = "/dev/disk/by-partlabel/disk-main-root";
+  rootDevice = "/dev/nvme0n1p4";
 in
 {
   # ── Ephemeral root ─────────────────────────────────────────────────────────
