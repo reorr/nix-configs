@@ -205,7 +205,7 @@
   programs.zsh.enable = true;
 
   # ghostty config asks for "Maple Mono NF"
-  fonts.packages = [ pkgs.maple-mono.NF ];
+  fonts.packages = [ pkgs.maple-mono.NF pkgs.google-sans-flex pkgs.unbounded ];
 
   nix.settings = {
     experimental-features = [ "nix-command" "flakes" ];
