@@ -71,11 +71,11 @@ Omarchy install (all on `/home/imo`, i.e. p4 → **gone**):
 
 ## 3. Reformat p1+p4 (keep p3!), restore keys, install
 
-**Do NOT use `disko --mode destroy` or a gpt/partitioning config** — an earlier
-disko config recreated the GPT over the whole disk and would have destroyed the
-NTFS "Data" partition. `hosts/giri/disko.nix` now only describes the two
-existing partitions by PARTLABEL (for `fileSystems`), and the steps below do
-the formatting explicitly.
+`hosts/giri/filesystems.nix` only supplies `fileSystems.*` (by PARTLABEL);
+there is no partitioning config anymore (disko was dropped). The steps below
+reformat **only** the existing `p1` (ESP) and `p4` (btrfs) partitions in place
+and never touch `nvme0n1p3` (NTFS "Data"). **Never repartition / never create a
+new GPT** — that would wipe the Data partition.
 
 ```bash
 # 0) check the current layout (p1 vfat 3G, p3 ntfs 452.9G, p4 LUKS 498G)
@@ -99,7 +99,7 @@ sudo mount -o subvolid=5 /dev/disk/by-partlabel/disk-main-root /btrfs
 sudo btrfs subvolume create /btrfs/root /btrfs/nix /btrfs/persist /btrfs/home
 sudo umount /btrfs && sudo rmdir /btrfs
 
-# 4) mount them for the install (same options as the old disko config)
+# 4) mount them for the install (same options as hosts/giri/filesystems.nix)
 sudo mkdir -p /mnt/{boot,nix,persist,home}
 sudo mount -o compress=zstd,noatime,subvol=/root    /dev/disk/by-partlabel/disk-main-root /mnt
 sudo mount -o compress=zstd,noatime,subvol=/nix     /dev/disk/by-partlabel/disk-main-root /mnt/nix
@@ -126,13 +126,12 @@ sync; sudo umount -R /mnt; sudo poweroff
 Remove USB.
 
 Notes:
-- Alternative: after step 1, `nix run github:nix-community/disko -- --mode
-  format,mount --flake /tmp/nc#giri` does steps 2–4 (formats the two labelled
-  partitions, creates subvols, mounts; it never touches p3). Manual commands
-  above are recommended during the real install so you see each step.
-- `hosts/giri/disko.nix` is still imported (it generates `fileSystems.*` with
-  `/dev/disk/by-partlabel/disk-main-{root,ESP}` — identical to before, so
-  impermanence's rollback unit path and the generated fstab work unchanged).
+- `hosts/giri/filesystems.nix` defines `/`, `/nix`, `/persist`, `/home`
+  (btrfs subvols) and `/boot` (vfat) on `/dev/disk/by-partlabel/disk-main-{root,ESP}`
+  — identical to what the old disko config generated, so impermanence's
+  rollback unit path and the generated fstab work unchanged.
+- If you prefer a script for steps 2–4 you can copy them into a shell function;
+  disko is no longer part of the flake.
 - **Verify p3 after formatting**: `lsblk -o NAME,SIZE,FSTYPE,PARTLABEL,PARTUUID
   /dev/nvme0n1` → `nvme0n1p3 ntfs 452.9G` with PARTUUID
   `62489024-ca3b-460b-8730-8ac98744724f`, and after first boot

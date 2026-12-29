@@ -39,6 +39,7 @@ Updated: end of VM validation phase; `nixos` rebased onto `main` (omniwm → lua
 | `a4cbb49` | Drop `binutils` from shared home (collides with `gcc-wrapper` `bin/strings` on darwin); keep in linux.nix for `readelf`/`elfedit`. **Not yet VM-verified.** |
 | `a665995` | Migrate brew pkgs to nix: `mise`/`wakeonlan`/`obs-studio`/`maple-mono` → common.nix; `incus` → linux.nix (Linux-only); drop `lsusb`. **Not yet VM-verified.** |
 | `0fbc100` | **disko is now non-destructive**: keep the GPT, keep the NTFS "Data" partition (`nvme0n1p3`); only p1 (ESP 3 G) + p4 (btrfs 498 G) are reformatted, addressed by PARTLABEL (`disk-main-ESP` / `disk-main-root`). Real install runbook updated (manual mkfs/mount instead of `disko --mode destroy`). |
+| `695fd27` | **Drop disko entirely**: replace `hosts/giri/disko.nix` with `hosts/giri/filesystems.nix` (explicit `fileSystems.*`, identical definitions; NixOS adds `x-initrd.mount` itself). Remove disko input/flake-lock/module. Verified: `config.fileSystems` identical, toplevel drvPath unchanged. **Not re-installed in VM** (no runtime change). |
 
 ## Verified working in the VM (final state, `4c0fa1a`; `0fbc100` only changed disko/install steps — evaluated, not VM-verified end-to-end)
 
@@ -74,7 +75,7 @@ LUKS passphrase typing) + userspace 2.8 s = 32.9 s on the current Arch install.
 ## Not done / next steps
 
 1. **Real-machine install** — see `RUNBOOK-REAL-INSTALL.md`. Pre-flight: back up
-   `/var/lib/sbctl`, check NTFS "Data" partition (wiped by disko), USB ready.
+   `/var/lib/sbctl`, NTFS "Data" partition is preserved by the non-destructive install, USB ready.
 2. **First boot user creation** — fresh installs should get the systemd-homed
    first-boot wizard (`ConditionFirstBoot`), but in the VM it never prompted
    (state pollution). `RUNBOOK-REAL-INSTALL.md` has the fallback (`homectl create`

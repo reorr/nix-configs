@@ -11,7 +11,8 @@ flake.nix                    inputs/outputs (wono + giri + homeConfigurations.im
 flake.lock
 hosts/giri/
   default.nix                NixOS module: boot, greeter, homed, packages, xdg defaults…
-  disko.nix                  disk layout (disko): ESP 512M + btrfs subvols
+  filesystems.nix            explicit fileSystems: by-partlabel disk-main-ESP + disk-main-root
+                             (subvols root/nix/persist/home); no LUKS, no repartitioning
   impermanence.nix           ephemeral root + persistence list + Docker config
   overlay.nix                package overrides: airlock patch, niri-session patch
   patches/airlock-userdb.patch
@@ -30,7 +31,7 @@ docs/                        this documentation (only on nixos-docs branch)
 
 ## flake.nix (giri side)
 
-Inputs: `nixpkgs` (nixpkgs-unstable), `home-manager`, `disko`, `lanzaboote/v1.2.0`,
+Inputs: `nixpkgs` (nixpkgs-unstable), `home-manager`, `lanzaboote/v1.2.0`,
 `mandara` (github:theHamdiz/mandara), `impermanence`, `mikuboot`
 (gitlab:evysgarden/mikuboot), `llm-agents` (numtide/llm-agents.nix, **no**
 nixpkgs follows so the binary cache matches), `zen-browser`
@@ -54,8 +55,11 @@ nixpkgs follows so the binary cache matches), `zen-browser`
   modules = [ ./modules/home/linux.nix mandara.homeManagerModules.default
   { home.username = "imo"; home.homeDirectory = "/home/imo"; } ]; }`
   (no `extraSpecialArgs` currently).
-- `nixosConfigurations."giri"` — modules: `hosts/giri/{default,disko,impermanence}.nix`,
-  disko, lanzaboote, mandara, impermanence, mikuboot NixOS modules.
+- `nixosConfigurations."giri"` — modules: `hosts/giri/{default,filesystems,impermanence}.nix`,
+  lanzaboote, mandara, impermanence, mikuboot NixOS modules.
+  (`disko` was dropped: the real install formats/mounts manually — see
+  `docs/RUNBOOK-REAL-INSTALL.md` — and `filesystems.nix` just supplies the
+  `fileSystems.*` entries disko used to generate.)
   `specialArgs = { hmActivation = giriHm.activationPackage; zenBrowser;
   heliumBrowser; llmHarnesses = llmHarnesses "x86_64-linux"; helixOverlay; }`.
 - `homeConfigurations."imo" = giriHm;` (lets you `home-manager switch --flake .#imo`).
@@ -140,20 +144,21 @@ Airlock (1.3.0, Quickshell M3 greeter) hardcodes Arch paths and parses
   survives because it is present when `root-blank` is snapshotted. Consider
   persisting it explicitly.
 
-## hosts/giri/disko.nix
+## hosts/giri/filesystems.nix
 
-**Non-destructive** description of the existing CF-FV1 NVMe (the install does
-*not* repartition — see `RUNBOOK-REAL-INSTALL.md`):
-- Existing partitions: `nvme0n1p1` vfat 3 G → `/boot` (`umask=0077`, PARTLABEL
-  `disk-main-ESP`); `nvme0n1p4` btrfs 498 G → subvols `/root`→`/`, `/nix`,
-  `/persist`, `/home` (`compress=zstd,noatime`, PARTLABEL `disk-main-root`).
-- `nvme0n1p3` **NTFS "Data" (452.9 G) is deliberately not described** → disko
-  can never touch it. An earlier version recreated a GPT over the whole disk
-  (would have wiped it); do not add a `gpt`/`partitions` block again.
-- Partlabels are set once with `sgdisk -c 1:disk-main-ESP -c 4:disk-main-root
-  /dev/nvme0n1`; `disko.devices` now only generates `fileSystems.*` (identical
-  by-partlabel devices/options as before) and can format/mount with
-  `--mode format,mount` (never `--mode destroy`).
+Explicit `fileSystems.*` for the existing CF-FV1 NVMe (this replaced the old
+`disko.nix`; **disko input/module was removed** — it only generated these
+mounts, and the real install does mkfs/mount manually):
+- `/dev/disk/by-partlabel/disk-main-root` (btrfs, `compress=zstd,noatime`):
+  `/` (`subvol=/root`), `/nix` (`subvol=/nix`), `/persist` (`subvol=/persist`),
+  `/home` (`subvol=/home`). NixOS adds `x-initrd.mount` automatically to `/`,
+  `/nix`, `/persist` (stage-1) — don't write it by hand (it gets duplicated).
+- `/dev/disk/by-partlabel/disk-main-ESP` vfat → `/boot` (`umask=0077`).
+- `nvme0n1p3` **NTFS "Data" (452.9 G) is deliberately not referenced** → never
+  touched by the config/install. An earlier disko config recreated a GPT over
+  the whole disk (would have wiped it) — never add partitioning again.
+- Partlabels are set once, manually, in the installer:
+  `sgdisk -c 1:disk-main-ESP -c 4:disk-main-root /dev/nvme0n1`.
 - no LUKS (plain btrfs; user wants easy resize/dual-boot later). Encryption =
   systemd-homed LUKS2 image `/home/imo.home` only.
 

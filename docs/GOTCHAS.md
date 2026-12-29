@@ -40,24 +40,20 @@ Everything below actually happened during VM validation. Order roughly by area.
   `/var/lib/mandara-login/wallpapers/imo.jpg` (mandara's share write in flight).
   Use `sync; poweroff` inside the guest when testing persistence.
 
-## btrfs / impermanence / disko
+## btrfs / impermanence / mounts
 
-- **Never define a whole-disk GPT in disko for this machine**: the original
-  `hosts/giri/disko.nix` recreated the GPT over the whole NVMe → would wipe the
-  NTFS "Data" partition (`nvme0n1p3`, 452.9 G, used by the user). Current config
-  lists only p1 (ESP) + p4 (root) as `disk` entries with filesystem content
-  (`type = "disk"; device = "/dev/disk/by-partlabel/…"; content = { type =
-  "filesystem"/"btrfs" … }`) — disko `disk`→filesystem content formats just
-  that device; `--mode destroy` is not defined for it, and p3 isn't mentioned
-  at all. Partition labels are set with `sgdisk -c 1:disk-main-ESP -c
-  4:disk-main-root /dev/nvme0n1` (p3 entry/PARTUUID untouched).
-
-- `/etc/machine-id` present in `/mnt` at install time breaks impermanence's
-  machine-id handling — it gets fixed on first boot (moved to
-  `/persist/etc/machine-id`, 0-byte in root). Keep `/persist/etc/machine-id`.
-- VM `root-blank` snapshot originally included btrfs subvols `/tmp`, `/var/tmp`,
-  `srv`, `var/lib/{portables,machines}` → EPERM on rollback → dbus-broker failed.
-  Those must be plain dirs (1777) in `root-blank` (check `/btrfsmnt/root`).
+- **Never repartition this machine / never define a whole-disk GPT for it**: the
+  original `hosts/giri/disko.nix` recreated the GPT over the whole NVMe → would
+  have wiped the NTFS "Data" partition (`nvme0n1p3`, 452.9 G) the user wants
+  kept. Real install reformats only the two existing partitions p1 (ESP 3 G)
+  and p4 (btrfs 498 G) in place, addressed by PARTLABEL
+  (`disk-main-ESP` / `disk-main-root`, set with
+  `sgdisk -c 1:disk-main-ESP -c 4:disk-main-root /dev/nvme0n1`); p3 is never
+  referenced. **disko was dropped entirely** — `hosts/giri/filesystems.nix` has
+  the `fileSystems.*` entries explicitly (identical to what disko generated).
+- `fileSystems.*` options: don't add `x-initrd.mount` for `/`, `/nix`, `/persist`
+  — NixOS adds it by itself for stage-1 filesystems and a duplicate option
+  appears in the evaluated config.
 - `root-blank` must exist before first boot (rollback unit snapshots it over `/root`
   on every boot). Snapshot it right after install; if you change `/etc/shadow`
   etc. post-install, **re-snapshot `root-blank`** or the change is wiped on boot.
