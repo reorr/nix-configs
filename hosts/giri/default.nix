@@ -12,12 +12,8 @@
       # see CAVEATS: without this the ESP accumulates a UKI + initrd per gen
       configurationLimit = 3;
     };
-    # Boot splash (mikuboot plymouth theme)
-    plymouth = {
-      enable = true;
-      theme = "mikuboot";
-      themePackages = [ pkgs.mikuboot ];
-    };
+    # Plymouth disabled for debugging (console is directly visible).
+    plymouth.enable = false;
     # VM testing: video=Virtual-1 gives the virtio-gpu output a 2160x1440 mode
     kernelParams = [
       "console=tty0"
