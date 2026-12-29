@@ -42,6 +42,16 @@ Everything below actually happened during VM validation. Order roughly by area.
 
 ## btrfs / impermanence / disko
 
+- **Never define a whole-disk GPT in disko for this machine**: the original
+  `hosts/giri/disko.nix` recreated the GPT over the whole NVMe → would wipe the
+  NTFS "Data" partition (`nvme0n1p3`, 452.9 G, used by the user). Current config
+  lists only p1 (ESP) + p4 (root) as `disk` entries with filesystem content
+  (`type = "disk"; device = "/dev/disk/by-partlabel/…"; content = { type =
+  "filesystem"/"btrfs" … }`) — disko `disk`→filesystem content formats just
+  that device; `--mode destroy` is not defined for it, and p3 isn't mentioned
+  at all. Partition labels are set with `sgdisk -c 1:disk-main-ESP -c
+  4:disk-main-root /dev/nvme0n1` (p3 entry/PARTUUID untouched).
+
 - `/etc/machine-id` present in `/mnt` at install time breaks impermanence's
   machine-id handling — it gets fixed on first boot (moved to
   `/persist/etc/machine-id`, 0-byte in root). Keep `/persist/etc/machine-id`.

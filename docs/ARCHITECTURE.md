@@ -142,11 +142,18 @@ Airlock (1.3.0, Quickshell M3 greeter) hardcodes Arch paths and parses
 
 ## hosts/giri/disko.nix
 
-Whole disk `nvme-ADATA_SX8200PNP_2N162LA984X1` (wipes everything including the
-old NTFS "Data" partition!):
-- `disk-main-ESP` 512M vfat → `/boot` (`umask=0077`)
-- `disk-main-root` rest btrfs: subvols `/root`→`/`, `/nix`→`/nix`,
-  `/persist`→`/persist`, `/home`→`/home` (all `compress=zstd,noatime`)
+**Non-destructive** description of the existing CF-FV1 NVMe (the install does
+*not* repartition — see `RUNBOOK-REAL-INSTALL.md`):
+- Existing partitions: `nvme0n1p1` vfat 3 G → `/boot` (`umask=0077`, PARTLABEL
+  `disk-main-ESP`); `nvme0n1p4` btrfs 498 G → subvols `/root`→`/`, `/nix`,
+  `/persist`, `/home` (`compress=zstd,noatime`, PARTLABEL `disk-main-root`).
+- `nvme0n1p3` **NTFS "Data" (452.9 G) is deliberately not described** → disko
+  can never touch it. An earlier version recreated a GPT over the whole disk
+  (would have wiped it); do not add a `gpt`/`partitions` block again.
+- Partlabels are set once with `sgdisk -c 1:disk-main-ESP -c 4:disk-main-root
+  /dev/nvme0n1`; `disko.devices` now only generates `fileSystems.*` (identical
+  by-partlabel devices/options as before) and can format/mount with
+  `--mode format,mount` (never `--mode destroy`).
 - no LUKS (plain btrfs; user wants easy resize/dual-boot later). Encryption =
   systemd-homed LUKS2 image `/home/imo.home` only.
 

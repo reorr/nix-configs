@@ -38,8 +38,9 @@ Updated: end of VM validation phase; `nixos` rebased onto `main` (omniwm → lua
 | `420a6b7` | Pin helix flake input to `ffcec2ed` (was floating on `main`; reproducible builds). **Not yet VM-verified.** |
 | `a4cbb49` | Drop `binutils` from shared home (collides with `gcc-wrapper` `bin/strings` on darwin); keep in linux.nix for `readelf`/`elfedit`. **Not yet VM-verified.** |
 | `a665995` | Migrate brew pkgs to nix: `mise`/`wakeonlan`/`obs-studio`/`maple-mono` → common.nix; `incus` → linux.nix (Linux-only); drop `lsusb`. **Not yet VM-verified.** |
+| `0fbc100` | **disko is now non-destructive**: keep the GPT, keep the NTFS "Data" partition (`nvme0n1p3`); only p1 (ESP 3 G) + p4 (btrfs 498 G) are reformatted, addressed by PARTLABEL (`disk-main-ESP` / `disk-main-root`). Real install runbook updated (manual mkfs/mount instead of `disko --mode destroy`). |
 
-## Verified working in the VM (final state, `4c0fa1a`)
+## Verified working in the VM (final state, `4c0fa1a`; `0fbc100` only changed disko/install steps — evaluated, not VM-verified end-to-end)
 
 Boot (gl VM): Lanzaboote → Plymouth mikuboot (quiet, no console text) → **Airlock**
 greeter (avatar `imo` from repo, blurred wallpaper from mandara's shared
