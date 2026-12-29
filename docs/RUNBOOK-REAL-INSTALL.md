@@ -102,9 +102,10 @@ sudo mount -o subvolid=5 /dev/disk/by-partlabel/disk-main-root /btrfs
 sudo btrfs subvolume create /btrfs/root /btrfs/nix /btrfs/persist /btrfs/home
 sudo umount /btrfs && sudo rmdir /btrfs
 
-# 4) mount them for the install (same options as hosts/giri/filesystems.nix)
-sudo mkdir -p /mnt/{boot,nix,persist,home}
+# 4) mount root FIRST, then create mount points inside it, then the rest
+#    (same options as hosts/giri/filesystems.nix)
 sudo mount -o compress=zstd,noatime,subvol=/root    /dev/disk/by-partlabel/disk-main-root /mnt
+sudo mkdir -p /mnt/boot /mnt/nix /mnt/persist /mnt/home
 sudo mount -o compress=zstd,noatime,subvol=/nix     /dev/disk/by-partlabel/disk-main-root /mnt/nix
 sudo mount -o compress=zstd,noatime,subvol=/persist /dev/disk/by-partlabel/disk-main-root /mnt/persist
 sudo mount -o compress=zstd,noatime,subvol=/home    /dev/disk/by-partlabel/disk-main-root /mnt/home
