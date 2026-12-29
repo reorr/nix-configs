@@ -150,6 +150,12 @@
     };
   };
 
+  xdg.configFile."btop/btop.conf".text = ''
+    color_theme = "TTY"
+    theme_background = false
+    truecolor = true
+  '';
+
   # Dotfiles that are platform-neutral (no macOS paths).
   home.file = {
     ".config/ghostty/config".source = ../../dotfiles/ghostty/config;
