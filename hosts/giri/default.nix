@@ -18,8 +18,12 @@
       theme = "mikuboot";
       themePackages = [ pkgs.mikuboot ];
     };
+    consoleLogLevel = 0;  # kernel messages: emergencies only
     # VM testing: video=Virtual-1 gives the virtio-gpu output a 2160x1440 mode
     kernelParams = [
+      "quiet"                          # suppress kernel + systemd console output
+      "rd.systemd.show_status=false"    # no initrd unit status spam
+      "systemd.show_status=false"       # no boot unit status spam
       "console=tty0"
       "video=Virtual-1:2160x1440@60"
     ];
