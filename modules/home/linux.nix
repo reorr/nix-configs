@@ -73,7 +73,6 @@
     settings = {
       input.keyboard.xkb.layout = "us";
       input.touchpad.tap = { };
-      layout.gaps = 8;
       prefer-no-csd = { };
 
       binds = {
@@ -84,6 +83,36 @@
         "Ctrl+Super+Right" = { focus-column-right = { }; };
         "Ctrl+Super+Up" = { focus-window-up = { }; };
         "Ctrl+Super+Down" = { focus-window-down = { }; };
+        "Super+1" = { focus-workspace = 1; };
+        "Super+2" = { focus-workspace = 2; };
+        "Super+3" = { focus-workspace = 3; };
+        "Super+4" = { focus-workspace = 4; };
+        "Super+5" = { focus-workspace = 5; };
+        "Super+6" = { focus-workspace = 6; };
+        "Super+7" = { focus-workspace = 7; };
+        "Super+Comma" = { switch-preset-column-width-back = { }; };
+        "Super+Period" = { switch-preset-column-width = { }; };
+        "Super+Shift+1" = { move-window-to-workspace = 1; };
+        "Super+Shift+2" = { move-window-to-workspace = 2; };
+        "Super+Shift+3" = { move-window-to-workspace = 3; };
+        "Super+Shift+4" = { move-window-to-workspace = 4; };
+        "Super+Shift+5" = { move-window-to-workspace = 5; };
+        "Super+Shift+6" = { move-window-to-workspace = 6; };
+        "Super+Shift+7" = { move-window-to-workspace = 7; };
+        "Ctrl+Super+Alt+Up" = { move-window-up = { }; };
+        "Ctrl+Super+Alt+Down" = { move-window-down = { }; };
+        "Ctrl+Super+Shift+Left" = { move-column-left = { }; };
+        "Ctrl+Super+Shift+Right" = { move-column-right = { }; };
+        "Ctrl+Super+1" = { focus-column = 1; };
+        "Ctrl+Super+2" = { focus-column = 2; };
+        "Ctrl+Super+3" = { focus-column = 3; };
+        "Ctrl+Super+4" = { focus-column = 4; };
+        "Ctrl+Super+5" = { focus-column = 5; };
+        "Ctrl+Super+6" = { focus-column = 6; };
+        "Ctrl+Super+7" = { focus-column = 7; };
+        "Super+Home" = { focus-column-first = { }; };
+        "Super+End" = { focus-column-last = { }; };
+        "Ctrl+Super+Tab" = { focus-workspace-previous = { }; };
         "Super+Shift+E" = { quit = { }; };
       };
     };
@@ -91,6 +120,28 @@
     # Mandara writes its bar/workspace drop-in here.
     extraConfig = ''
       include optional=true "/home/imo/.config/mandara/generated/niri.kdl"
+
+      // Seven static workspaces (1-7); workspace 8 is niri's dynamic spare.
+      workspace "1" {}
+      workspace "2" {}
+      workspace "3" {}
+      workspace "4" {}
+      workspace "5" {}
+      workspace "6" {}
+      workspace "7" {}
+
+      // Mirror omniwm: default column width 90%, 5 preset widths (1/3, 1/2, 2/3, 0.9, 1.0).
+      layout {
+          gaps 8
+          default-column-width { proportion 0.9; }
+          preset-column-widths {
+              proportion 0.33333
+              proportion 0.5
+              proportion 0.66667
+              proportion 0.9
+              proportion 1.0
+          }
+      }
 
       // CF-FV1 panel: 2160x1440 native, 1.25x scale (logical 1728x1152)
       output "eDP-1" {
@@ -107,6 +158,13 @@
   programs.mandara = {
     enable = true;
     systemd.enable = true;
+  };
+
+  # Mandara's bar/workspace state is derived from niri, so keep it in lockstep:
+  # order it after niri and restart it whenever niri restarts.
+  systemd.user.services.mandara = {
+    Unit.After = [ "niri.service" ];
+    Unit.PartOf = [ "niri.service" ];
   };
 
   # wheelpad-go: circular-touchpad scroll daemon (systemd user service)
