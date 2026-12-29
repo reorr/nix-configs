@@ -70,6 +70,14 @@
     nix-direnv.enable = true;
   };
 
+  programs.git = {
+    enable = true;
+    settings.alias = {
+      co = "checkout";
+      st = "status";
+    };
+  };
+
   home.sessionPath = [ "$HOME/.local/bin/" ];
 
   # oh-my-zsh's fzf plugin needs the fzf share dir; nix fzf isn't in its search list.
