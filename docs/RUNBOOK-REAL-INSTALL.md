@@ -2,7 +2,7 @@
 
 Target: Panasonic CF-FV1 (currently Omarchy/Arch on the *same machine*) →
 single-boot NixOS `giri`. User already has a USB prepared with the NixOS ISO.
-Repo state to install: `nixos` branch @ `0fbc100` (or later).
+Repo state to install: `nixos` branch @ `695fd27` (or later).
 
 ## ⚠ Pre-flight (do these on the Arch host BEFORE installing)
 
@@ -59,9 +59,12 @@ Omarchy install (all on `/home/imo`, i.e. p4 → **gone**):
 
 ## 2. NixOS installer (USB)
 
-- Boot to shell. Connect Wi-Fi:
+- Boot to shell. Connect Wi-Fi (`nmcli`/`iwctl` are on the graphical ISO; the
+  minimal ISO only ships `wpa_supplicant`):
   ```bash
   nmcli device wifi connect "<SSID>" password "<pw>"     # or: iwctl …
+  # minimal ISO fallback:
+  #   wpa_supplicant -B -i wlan0 -c <(wpa_passphrase "<SSID>" "<pw>")
   ping -c1 1.1.1.1
   ```
 - Fetch this repo:
@@ -142,7 +145,7 @@ Notes:
 > `sudo nix copy --extra-experimental-features 'nix-command flakes' --from file:///mnt/usb/nix-cache --no-check-sigs --to 'local?root=/mnt' <toplevel>` then
 > `sudo nixos-install --system <toplevel> --no-root-passwd`.
 
-**Check the `nixos-install` output**: it must print `installating the boot loader…`
+**Check the `nixos-install` output**: it must print `installing the boot loader…`
 / `Successfully installed Lanzaboote.` (in the VM a silent bootloader step
 failure left no efibootmgr entry and the firmware dropped to its setup menu —
 see `GOTCHAS.md`). Check `efibootmgr` shows a Linux/Lanzaboote entry and ESP has
@@ -162,21 +165,35 @@ see `GOTCHAS.md`). Check `efibootmgr` shows a Linux/Lanzaboote entry and ESP has
     sets shell zsh on every boot anyway.
 
 ### Fallback if the wizard doesn't prompt (like in the VM)
-Boot the installer USB again, mount the target, give root a temp password on
-the root subvol, boot, then Ctrl+Alt+F2 root:
+
+The initrd rollback restores `root-blank` over `root` on **every** boot, so a
+change made only to `root` (a temp password) is wiped before login. Set the
+temp password **and** bake it into `root-blank` before rebooting:
+
 ```bash
-# from installer USB:
+# from installer USB: set a temp root password AND re-snapshot root-blank
 sudo mount -o subvol=/root /dev/disk/by-partlabel/disk-main-root /mnt
-sudo nixos-enter --root /mnt -c 'usermod -p <SHA512 hash> root'   # or edit /mnt/etc/shadow
-# boot normally, Ctrl+Alt+F2, login root:
+echo 'root:<temp-password>' | sudo chpasswd -R /mnt    # no /nix needed
+sudo mkdir -p /btrfsmnt
+sudo mount -o subvol=/ /dev/disk/by-partlabel/disk-main-root /btrfsmnt
+sudo btrfs subvolume delete /btrfsmnt/root-blank
+sudo btrfs subvolume snapshot /btrfsmnt/root /btrfsmnt/root-blank
+sudo umount /btrfsmnt /mnt
+
+# boot normally, switch to tty2 (Ctrl+Alt+F2 — logind spawns the getty),
+# log in as root with the temp password, then:
 homectl create imo --storage=luks --fs-type=btrfs --luks-discard=on -P \
   --shell=/run/current-system/sw/bin/zsh \
   --member-of=wheel,networkmanager,video,audio,docker
-# then remove the temp root password & re-snapshot root-blank (installer USB):
+
+# afterwards (installer USB again): lock root + re-snapshot root-blank clean
+sudo mount -o subvol=/root /dev/disk/by-partlabel/disk-main-root /mnt
+sudo sed -i 's/^root:[^:]*:/root:!:/' /mnt/etc/shadow
+sudo mkdir -p /btrfsmnt
 sudo mount -o subvol=/ /dev/disk/by-partlabel/disk-main-root /btrfsmnt
-#   (restore original shadow: root:!)
 sudo btrfs subvolume delete /btrfsmnt/root-blank
 sudo btrfs subvolume snapshot /btrfsmnt/root /btrfsmnt/root-blank
+sudo umount /btrfsmnt /mnt
 ```
 
 ## 5. Post-install checks (first login)
