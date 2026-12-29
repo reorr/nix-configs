@@ -16,6 +16,7 @@ final: prev:
         src = final.fetchzip {
           url = "https://github.com/googlefonts/googlesans-flex/releases/download/v6.000/GoogleSansFlex-v6.000.workspace.zip";
           hash = "sha256-PoraOYnP7W7s1cXt5SBVlPHbngXyBC1IJ2jDizaehdQ=";
+          stripRoot = false;
         };
         installPhase = ''
           runHook preInstall
