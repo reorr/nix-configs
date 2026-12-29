@@ -72,7 +72,6 @@
     enable = true;
     settings = {
       input.keyboard.xkb.layout = "us";
-      input.touchpad.tap = true;
       layout.gaps = 8;
       prefer-no-csd = { };
 
@@ -91,6 +90,14 @@
     # Mandara writes its bar/workspace drop-in here.
     extraConfig = ''
       include optional=true "/home/imo/.config/mandara/generated/niri.kdl"
+
+      // Tap-to-click: niri 26.04 models `tap` as a bare flag (no value),
+      // which the typed `settings.touchpad.tap` serializes incorrectly.
+      input {
+          touchpad {
+              tap
+          }
+      }
 
       // CF-FV1 panel: 2160x1440 native, 1.25x scale (logical 1728x1152)
       output "eDP-1" {
