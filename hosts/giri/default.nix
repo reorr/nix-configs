@@ -12,16 +12,8 @@
       # see CAVEATS: without this the ESP accumulates a UKI + initrd per gen
       configurationLimit = 3;
     };
-    # Boot splash (mikuboot plymouth theme)
-    plymouth = {
-      enable = true;
-      theme = "mikuboot";
-      themePackages = [ pkgs.mikuboot ];
-    };
-    # `quiet` (NixOS plymouth only adds `splash`), so no kernel text before
-    # the splash. Do NOT load a GPU driver in the initrd: plymouth then renders
-    # in DRM mode on the CPU (boot ~2.5x slower) and in VMs doesn't release the
-    # screen back to the greeter. The EFI framebuffer is fine.
+    # Plymouth disabled for debugging (console is directly visible).
+    plymouth.enable = false;
     # VM testing: video=Virtual-1 gives the virtio-gpu output a 2160x1440 mode
     kernelParams = [
       "console=tty0"
