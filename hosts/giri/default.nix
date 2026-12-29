@@ -24,6 +24,7 @@
       # `integrity` keeps Secure Boot but allows bpf().
       "lockdown=integrity"
     ];
+    initrd.kernelModules = [ "nvme" "nvme_core" ];  # force-load: reliable root device detection
     initrd.availableKernelModules = [
       "nvme" "nvme_core" "sd_mod" "sr_mod"        # internal NVMe
       "virtio_pci" "virtio_blk" "virtio_scsi" "virtio_net" # VM testing
