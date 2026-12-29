@@ -43,7 +43,7 @@
   users.users.imo = {
     isNormalUser = true;
     home = "/home/imo";
-    extraGroups = [ "wheel" "networkmanager" "video" "audio" "docker" "input" ];
+    extraGroups = [ "wheel" "networkmanager" "video" "audio" "docker" "input" "rex" ];
     shell = pkgs.zsh;
     # placeholder password — replace with your own via `openssl passwd -6 <pw>`
     hashedPassword = "$6$q4cELhiLqzB6U39M$iG1ffETSYUjMcU47xBxZ5ncOwSSntpTiOtnide8Y1exXVrzH1Wzh.HatFu/jg5GQ6Fq/uHYaeeatA4FCPpsvL/";
@@ -165,6 +165,7 @@
   };
   users.users.greeter.extraGroups = [ "video" "input" ];  # DRM + input for cage
   services.seatd.enable = true;  # libseat seat for cage (greeter has no logind session)
+  services.rex.enable = true;    # rex server (terminal workspace manager), CLI for all users
 
   # Airlock assumes Arch layouts: /usr/share/*-sessions. On NixOS sessions live
   # in the displayManager sessionData store dir — link the session dirs into

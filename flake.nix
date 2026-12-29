@@ -75,9 +75,14 @@
       url = "github:kuroiko0429/wheelpad-go/e9532292430cdddd4e6596ab77678cba4fd8fcd1";
       flake = false;
     };
+    # rex: terminal workspace manager (server + CLI, stable channel)
+    rex = {
+      url = "https://pkgs.superlogical.com/rex/nix/stable.tar.gz";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
-  outputs = inputs@{ self, nix-darwin, nixpkgs, home-manager, nix-homebrew, homebrew-bundle, homebrew-core, homebrew-cask, llm-agents, lanzaboote, mandara, impermanence, mikuboot, zen-browser, helium-browser, helix, wheelpad-go }:
+  outputs = inputs@{ self, nix-darwin, nixpkgs, home-manager, nix-homebrew, homebrew-bundle, homebrew-core, homebrew-cask, llm-agents, lanzaboote, mandara, impermanence, mikuboot, zen-browser, helium-browser, helix, wheelpad-go, rex }:
   let
     darwin_ARM = "aarch64-darwin";
 
@@ -154,6 +159,7 @@
         mandara.nixosModules.default
         impermanence.nixosModules.impermanence
         mikuboot.nixosModules.default
+        rex.nixosModules.default
         home-manager.nixosModules.home-manager
         {
           home-manager.useGlobalPkgs = true;
