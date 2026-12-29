@@ -1,4 +1,4 @@
-{ config, lib, pkgs, hmActivation, zenBrowser, heliumBrowser, llmHarnesses, helixOverlay, ... }:
+{ config, lib, pkgs, zenBrowser, heliumBrowser, llmHarnesses, helixOverlay, ... }:
 
 {
   boot = {
@@ -39,6 +39,15 @@
   };
 
   nixpkgs.config.allowUnfree = true;  # google-chrome, claude-code, ...
+
+  users.users.imo = {
+    isNormalUser = true;
+    home = "/home/imo";
+    extraGroups = [ "wheel" "networkmanager" "video" "audio" "docker" ];
+    shell = pkgs.zsh;
+    # placeholder password — replace with your own via `openssl passwd -6 <pw>`
+    hashedPassword = "$6$q4cELhiLqzB6U39M$iG1ffETSYUjMcU47xBxZ5ncOwSSntpTiOtnide8Y1exXVrzH1Wzh.HatFu/jg5GQ6Fq/uHYaeeatA4FCPpsvL/";
+  };
 
   environment.systemPackages =
     (with pkgs; [
@@ -139,10 +148,10 @@
   users.users.greeter.extraGroups = [ "video" "input" ];  # DRM + input for cage
   services.seatd.enable = true;  # libseat seat for cage (greeter has no logind session)
 
-  # Airlock assumes Arch layouts: /usr/share/*-sessions and /etc/passwd. On
-  # NixOS sessions live in the displayManager sessionData store dir, and the
-  # homed user isn't in /etc/passwd — patch user discovery to read userdb
-  # (userdbctl) and link the session dirs into /usr/share for the greeter.
+  # Airlock assumes Arch layouts: /usr/share/*-sessions. On NixOS sessions live
+  # in the displayManager sessionData store dir — link the session dirs into
+  # /usr/share for the greeter. (The user is a normal declarative user now, so
+  # no userdb patch is needed.)
   nixpkgs.overlays = [ helixOverlay (import ./overlay.nix { inherit lib; }) ];
   systemd.tmpfiles.rules = [
     "d /usr/share 0755 root root -"
@@ -158,33 +167,6 @@
     "L+ /var/cache/astra-airlock/wallpapers/imo - - - - /var/lib/mandara-login/wallpapers/imo.jpg"
   ];
 
-  # systemd-homed: encrypted, resizable home area (LUKS2 image at /home/imo.home)
-  # unlocked by the login password. The user is created on first boot by the
-  # homed firstboot prompt (see runbook); this adds the groups/shell afterwards.
-  services.homed = {
-    enable = true;
-    settings.Home = {
-      DefaultStorage = "luks";
-      DefaultFileSystemType = "btrfs";
-    };
-  };
-
-  services.userdbd.silenceHighSystemUsers = true;
-
-  systemd.services.homed-user-setup = {
-    description = "Configure the systemd-homed user (groups, shell)";
-    wantedBy = [ "multi-user.target" ];
-    after = [ "systemd-homed.service" ];
-    serviceConfig = { Type = "oneshot"; RemainAfterExit = true; };
-    script = ''
-      if homectl inspect imo >/dev/null 2>&1; then
-        homectl update imo --offline \
-          --member-of=wheel,networkmanager,video,audio,docker \
-          --shell=/run/current-system/sw/bin/zsh 2>/dev/null || true
-      fi
-    '';
-  };
-
   # Compositor + shell
   programs.niri.enable = true;
   programs.mandara = {
@@ -198,25 +180,6 @@
     enable = true;
     audio.enable = true;
     pulse.enable = true;
-  };
-
-  # Home Manager (standalone) — the homed home only exists while logged in, so
-  # activate it from a systemd user service at login.
-  systemd.user.services.home-manager = {
-    description = "Home Manager environment for imo";
-    wantedBy = [ "default.target" ];
-    path = [ config.nix.package pkgs.bash pkgs.coreutils ];
-    serviceConfig = {
-      Type = "oneshot";
-      RemainAfterExit = "yes";
-    };
-    script = ''
-      ${hmActivation}/activate
-      systemctl --user daemon-reload || true
-      systemctl --user try-reload-or-restart mandara.service || true
-      # first login: the wallpaper unit was just installed above — start it
-      systemctl --user start mandara-wallpaper.service || true
-    '';
   };
 
   # zsh as login shell (home-manager configures it)

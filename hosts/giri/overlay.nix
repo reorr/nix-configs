@@ -1,13 +1,7 @@
 # NixOS-specific patches for packages used by giri.
-# Shared by the system config (hosts/giri/default.nix) and giriPkgs in
-# flake.nix, so the standalone Home-Manager profile gets the same niri.
 { lib }:
 final: prev:
 {
-
-      airlock = prev.airlock.overrideAttrs (old: {
-        patches = (old.patches or [ ]) ++ [ ./patches/airlock-userdb.patch ];
-      });
       # niri-session (the script greetd runs) calls `systemctl --user
       # import-environment` with no args — systemd 260+ warns on stderr, which
       # flashes on tty1 before niri takes over the display. Patch the script
