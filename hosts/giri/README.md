@@ -22,8 +22,12 @@ Then log in at the Airlock prompt (username `imo` + the password you set).
 
 ## How it fits together
 
-- `hosts/giri/disko.nix` — ESP + plain btrfs subvols `root/nix/persist/home`
-  (no LUKS → easy to resize / dual-boot).
+- `hosts/giri/filesystems.nix` — explicit `fileSystems` for the existing
+  partitions (ESP `disk-main-ESP` → `/boot`; plain btrfs `disk-main-root` →
+  subvols `root/nix/persist/home`; no LUKS). The GPT is not repartitioned:
+  the NTFS "Data" partition (`nvme0n1p3`) is left untouched. Formatting and
+  mounting during install are manual — see `docs/RUNBOOK-REAL-INSTALL.md` on
+  the `nixos-docs` branch. (disko was dropped.)
 - `hosts/giri/impermanence.nix` — wipes `/` from the `root-blank` snapshot on
   every boot; `/persist` holds the state worth keeping (incl. docker data-root).
   `root-blank` is created right after install:
