@@ -168,6 +168,10 @@
   services.rex.enable = true;    # rex server (terminal workspace manager), CLI for all users
   services.fprintd.enable = true;  # fingerprint auth (Synaptics 06cb:00c6); enroll with `fprintd-enroll`
 
+  # Lid switch: suspend on battery, stay awake on AC. (Docked is irrelevant here.)
+  services.logind.lidSwitch = "suspend";
+  services.logind.lidSwitchExternalPower = "ignore";
+
   # Passwordless sudo for the `wheel` group (imo is a member).
   security.sudo.wheelNeedsPassword = false;
 
