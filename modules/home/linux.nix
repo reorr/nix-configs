@@ -11,6 +11,7 @@
     gvfs            # trash/mounts in nautilus & GTK file choosers
     binutils        # readelf/elfedit (gcc in common.nix collides with it on darwin)
     incus           # Linux-only in nixpkgs (darwin keeps the brew client)
+    wheelpad-go     # Let's Note circular-touchpad scroll daemon
     # Wayland desktop utilities
     wl-clipboard    # wl-copy / wl-paste
     playerctl
@@ -71,6 +72,7 @@
     enable = true;
     settings = {
       input.keyboard.xkb.layout = "us";
+      input.touchpad.tap = true;
       layout.gaps = 8;
       prefer-no-csd = { };
 
@@ -105,5 +107,21 @@
   programs.mandara = {
     enable = true;
     systemd.enable = true;
+  };
+
+  # wheelpad-go: circular-touchpad scroll daemon (systemd user service)
+  systemd.user.services.wheelpad = {
+    Unit = {
+      Description = "Lets Note Wheelpad Scroll Daemon";
+      After = [ "graphical-session.target" ];
+      StartLimitIntervalSec = 0;
+    };
+    Service = {
+      Type = "simple";
+      ExecStart = "${pkgs.wheelpad-go}/bin/wheelpad-go";
+      Restart = "always";
+      RestartSec = 5;
+    };
+    Install.WantedBy = [ "default.target" ];
   };
 }

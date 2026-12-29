@@ -70,9 +70,14 @@
     helix = {
       url = "github:helix-editor/helix/ffcec2edeb996a0169ca50e5d3e707cf1a1fb4b4";
     };
+    # wheelpad-go: Panasonic Let's Note circular-touchpad scroll daemon
+    wheelpad-go = {
+      url = "github:kuroiko0429/wheelpad-go/e9532292430cdddd4e6596ab77678cba4fd8fcd1";
+      flake = false;
+    };
   };
 
-  outputs = inputs@{ self, nix-darwin, nixpkgs, home-manager, nix-homebrew, homebrew-bundle, homebrew-core, homebrew-cask, llm-agents, lanzaboote, mandara, impermanence, mikuboot, zen-browser, helium-browser, helix }:
+  outputs = inputs@{ self, nix-darwin, nixpkgs, home-manager, nix-homebrew, homebrew-bundle, homebrew-core, homebrew-cask, llm-agents, lanzaboote, mandara, impermanence, mikuboot, zen-browser, helium-browser, helix, wheelpad-go }:
   let
     darwin_ARM = "aarch64-darwin";
 
@@ -138,6 +143,7 @@
         zenBrowser = zen-browser.packages.x86_64-linux.default;
         heliumBrowser = helium-browser.packages.x86_64-linux.default;
         llmHarnesses = llmHarnesses "x86_64-linux";
+        wheelpad-go-src = wheelpad-go;
         inherit helixOverlay;
       };
       modules = [

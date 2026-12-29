@@ -1,7 +1,14 @@
-# NixOS-specific patches for packages used by giri.
-{ lib }:
+# NixOS-specific patches and packages for giri.
+{ lib, wheelpad-go-src }:
 final: prev:
 {
+      # wheelpad-go: Panasonic Let's Note circular-touchpad scroll daemon.
+      wheelpad-go = final.buildGoModule {
+        pname = "wheelpad-go";
+        version = "unstable-2026-12-29";
+        src = wheelpad-go-src;
+        vendorHash = "sha256-zlM6cciOid/zEJgi5MiJ3/60duZo0KhULfDYw79ahgU=";
+      };
       # niri-session (the script greetd runs) calls `systemctl --user
       # import-environment` with no args — systemd 260+ warns on stderr, which
       # flashes on tty1 before niri takes over the display. Patch the script

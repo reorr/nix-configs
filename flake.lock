@@ -460,6 +460,7 @@
         "nix-darwin": "nix-darwin",
         "nix-homebrew": "nix-homebrew",
         "nixpkgs": "nixpkgs_3",
+        "wheelpad-go": "wheelpad-go",
         "zen-browser": "zen-browser"
       }
     },
@@ -571,6 +572,23 @@
       "original": {
         "owner": "numtide",
         "repo": "flake-utils",
+        "type": "github"
+      }
+    },
+    "wheelpad-go": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796224412,
+        "narHash": "sha256-ThvUGegz0z/C9CuDkwUYIK2WnEe/aoF0CRwr3l/QVQc=",
+        "owner": "kuroiko0429",
+        "repo": "wheelpad-go",
+        "rev": "e9532292430cdddd4e6596ab77678cba4fd8fcd1",
+        "type": "github"
+      },
+      "original": {
+        "owner": "kuroiko0429",
+        "repo": "wheelpad-go",
+        "rev": "e9532292430cdddd4e6596ab77678cba4fd8fcd1",
         "type": "github"
       }
     },

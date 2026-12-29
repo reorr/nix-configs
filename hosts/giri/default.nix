@@ -1,4 +1,4 @@
-{ config, lib, pkgs, zenBrowser, heliumBrowser, llmHarnesses, helixOverlay, ... }:
+{ config, lib, pkgs, zenBrowser, heliumBrowser, llmHarnesses, helixOverlay, wheelpad-go-src, ... }:
 
 {
   boot = {
@@ -12,8 +12,12 @@
       # see CAVEATS: without this the ESP accumulates a UKI + initrd per gen
       configurationLimit = 3;
     };
-    # Plymouth disabled for debugging (console is directly visible).
-    plymouth.enable = false;
+    # Boot splash (mikuboot plymouth theme)
+    plymouth = {
+      enable = true;
+      theme = "mikuboot";
+      themePackages = [ pkgs.mikuboot ];
+    };
     # VM testing: video=Virtual-1 gives the virtio-gpu output a 2160x1440 mode
     kernelParams = [
       "console=tty0"
@@ -111,6 +115,13 @@
   services.gnome.sushi.enable = true;               # Nautilus previewer (org.gnome.NautilusPreviewer)
   zramSwap.enable = true;
 
+  # wheelpad-go: uinput for the virtual scroll device + touchpad access
+  # (adjust ATTRS{name} to the CF-FV1's touchpad if the daemon can't find it)
+  services.udev.extraRules = ''
+    KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess", OPTIONS+="static_node=uinput"
+    ACTION!="remove", SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="Synaptics TM3562-003", TAG+="uaccess"
+  '';
+
   # Tailscale — state lives in /persist/var/lib/tailscale (see impermanence.nix)
   services.tailscale = {
     enable = true;
@@ -143,7 +154,7 @@
   # in the displayManager sessionData store dir — link the session dirs into
   # /usr/share for the greeter. (The user is a normal declarative user now, so
   # no userdb patch is needed.)
-  nixpkgs.overlays = [ helixOverlay (import ./overlay.nix { inherit lib; }) ];
+  nixpkgs.overlays = [ helixOverlay (import ./overlay.nix { inherit lib wheelpad-go-src; }) ];
   systemd.tmpfiles.rules = [
     "d /usr/share 0755 root root -"
     "L+ /usr/share/wayland-sessions - - - - ${config.services.displayManager.sessionData.desktops}/share/wayland-sessions"
