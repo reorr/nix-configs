@@ -39,10 +39,6 @@
       url = "github:numtide/llm-agents.nix";
     };
     # --- giri (NixOS, x86_64-linux) ---
-    disko = {
-      url = "github:nix-community/disko";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
     lanzaboote = {
       url = "github:nix-community/lanzaboote/v1.2.0";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -76,7 +72,7 @@
     };
   };
 
-  outputs = inputs@{ self, nix-darwin, nixpkgs, home-manager, nix-homebrew, homebrew-bundle, homebrew-core, homebrew-cask, llm-agents, disko, lanzaboote, mandara, impermanence, mikuboot, zen-browser, helium-browser, helix }:
+  outputs = inputs@{ self, nix-darwin, nixpkgs, home-manager, nix-homebrew, homebrew-bundle, homebrew-core, homebrew-cask, llm-agents, lanzaboote, mandara, impermanence, mikuboot, zen-browser, helium-browser, helix }:
   let
     darwin_ARM = "aarch64-darwin";
 
@@ -169,9 +165,8 @@
       };
       modules = [
         ./hosts/giri/default.nix
-        ./hosts/giri/disko.nix
+        ./hosts/giri/filesystems.nix
         ./hosts/giri/impermanence.nix
-        disko.nixosModules.disko
         lanzaboote.nixosModules.lanzaboote
         mandara.nixosModules.default
         impermanence.nixosModules.impermanence
