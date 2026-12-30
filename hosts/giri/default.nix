@@ -170,6 +170,7 @@ in
   # SSH with password login
   services.openssh = {
     enable = true;
+    startWhenNeeded = true;
     settings = {
       PasswordAuthentication = true;
       PermitRootLogin = "no";
@@ -182,6 +183,21 @@ in
   networking.modemmanager.enable = false;   # no WWAN modem on CF-FV1
   # Boot does not need a network lease; SSH/agents/tailscale come up async.
   systemd.services.NetworkManager-wait-online.wantedBy = lib.mkForce [ ];
+  # resolvconf only needs local-fs; don't sit behind basic.target before NM.
+  systemd.services.resolvconf = {
+    unitConfig.DefaultDependencies = false;
+    after = [ "local-fs.target" "systemd-journald.socket" "system.slice" ];
+    before = [ "network-pre.target" "shutdown.target" ];
+    conflicts = [ "shutdown.target" ];
+    wantedBy = [ "multi-user.target" ];
+    wants = [ "network-pre.target" ];
+  };
+  # tlp-pd starts after multi-user anyway; don't hold graphical.target on it.
+  systemd.services.tlp-pd.wantedBy = lib.mkForce [ ];
+  systemd.timers.tlp-pd-boot = {
+    wantedBy = [ "timers.target" ];
+    timerConfig = { OnBootSec = "0s"; Unit = "tlp-pd.service"; };
+  };
   # Upstream orders systemd-user-sessions after network.target, delaying greeter
   # by ~0.7s while NetworkManager starts (Omarchy PR #19888). Mask it and run
   # our early copy before network; greetd/plymouth use fast-user-sessions.
