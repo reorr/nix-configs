@@ -22,6 +22,7 @@ webcam, touchpad, TPM, Tailscale and greeter startup.
 | `4fad99e`-next kernel | CF-FV1-only 6.18 LTS config (298 kept module symbols, Btrfs/NVMe/TUN built in, ZSTD modules, no Rust/module BTF, BTF on for systemd BPF LSM) | 3 median | 17.393 s | 10.914 s | 1.068 s | 1.116 s | 1.939 s | 2.362 s | 1.877 s |
 | zram + wrappers | zram swap via OnStartupSec timer (off sysinit), suid-sgid wrappers off sysinit and before greetd | 3 median | 17.156 s | 10.898 s | 1.068 s | 1.045 s | 1.892 s | 2.156 s | 1.574 s |
 | defer background | logrotate-checkconf off multi-user; NM, Tailscale, TLP-pd, rex, HM, logrotate-checkconf timers OnStartupSec=3s | 3 median | 16.281 s | 10.938 s | 1.070 s | 1.043 s | 1.815 s | 1.439 s | 1.327 s |
+| persist-init C helper | single static C helper replaces ~130 bash/coreutils process spawns for impermanence dirs in initrd activation | 3 median | 16.162 s | 10.921 s | 1.069 s | 1.036 s | 1.704 s | 1.417 s | 1.359 s |
 
 ## Notes
 
@@ -60,4 +61,10 @@ webcam, touchpad, TPM, Tailscale and greeter startup.
   OnStartupSec=3s (they still run ~3s after the systemd manager starts).
   Verified after timers fired: wired + Wi-Fi connected, Tailscale connected,
   TLP-pd/logrotate-checkconf/zram/greetd active, no failed units, KVM, BPF LSM.
+- persist-init C helper: 3 boots 16.162 s / 16.060 s / 16.267 s (median 16.162 s).
+  Software-only median 5.226 s (vs 9.642 s pre-opt baseline, −45.8%).
+  Initrd activation 463 ms -> ~275 ms (C helper vs 26 bash + helper spawns).
+  Verified persistence dirs/ownership/modes on /persist and `/` (incl. greeter
+  0755, wallpapers 1777, /root/.cache/nix), machine-id + SSH key persistence,
+  no failed units, KVM, networks, greeter.
 - Firmware phase is not configurable from software; loaders/signing are fixed.

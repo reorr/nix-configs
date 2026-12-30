@@ -1,4 +1,4 @@
-{ pkgs, utils, ... }:
+{ lib, pkgs, utils, ... }:
 
 let
   rootDevice = "/dev/nvme0n1p4";
@@ -12,6 +12,38 @@ let
     buildPhase = ''$CC -O2 -static -Wall -o rollback ${./rollback.c}'';
     installPhase = ''install -Dm755 rollback $out/bin/rollback'';
   };
+  # Single-process replacement for impermanence's 26 bash + helper spawns.
+  persistInit = pkgs.pkgsStatic.stdenv.mkDerivation {
+    pname = "giri-persist-init";
+    version = "1";
+    dontUnpack = true;
+    buildPhase = ''$CC -O2 -static -Wall -o persist-init ${./persist-init.c}'';
+    installPhase = ''install -Dm755 persist-init $out/bin/persist-init'';
+  };
+  persistSpecs = pkgs.writeText "giri-persist-specs" ''
+    /var root root 0755
+    /var/lib root root 0755
+    /etc root root 0755
+    /etc/NetworkManager root root 0755
+    /var/lib/mandara-login root root 0755
+    /var/cache root root 0755
+    /root root root 0755
+    /root/.cache root root 0755
+    /var/lib/nixos root root 0755
+    /var/log root root 0755
+    /var/lib/systemd root root 0755
+    /var/lib/NetworkManager root root 0755
+    /etc/NetworkManager/system-connections root root 0755
+    /var/lib/bluetooth root root 0755
+    /var/lib/AccountsService root root 0755
+    /var/lib/private root root 0755
+    /var/lib/tailscale root root 0755
+    /var/lib/mandara-login/wallpapers root root 1777
+    /var/cache/astra-airlock greeter greeter 0755
+    /root/.ssh root root 0755
+    /root/.cache/nix root root 0700
+    /etc/ssh root root 0755
+  '';
 in
 {
   # ── Ephemeral root ─────────────────────────────────────────────────────────
@@ -70,6 +102,12 @@ in
       "/etc/adjtime"
     ];
   };
+
+  # Keep impermanence's persistence semantics but avoid spawning ~130
+  # short-lived processes during initrd activation. Keep persistSpecs in sync
+  # with the directories/files lists above.
+  system.activationScripts.createPersistentStorageDirs.text = lib.mkForce
+    "${persistInit}/bin/persist-init ${persistSpecs}";
 
   # ── Docker — persistent state on /persist ──────────────────────────────────
   # Docker keeps images, containers, networks AND named volumes under data-root.
