@@ -183,19 +183,27 @@ in
   # Boot does not need a network lease; SSH/agents/tailscale come up async.
   systemd.services.NetworkManager-wait-online.wantedBy = lib.mkForce [ ];
   # Upstream orders systemd-user-sessions after network.target, delaying greeter
-  # by ~0.7s while NetworkManager starts (Omarchy PR #19888). Run our copy before
-  # network and let greetd use it instead.
+  # by ~0.7s while NetworkManager starts (Omarchy PR #19888). Mask it and run
+  # our early copy before network; greetd/plymouth use fast-user-sessions.
+  systemd.services.systemd-user-sessions.enable = false;
   systemd.services.fast-user-sessions = {
     description = "Permit User Sessions (before network)";
     wantedBy = [ "multi-user.target" "greetd.service" ];
-    after = [ "remote-fs.target" "nss-user-lookup.target" "home.mount" "home-manager-imo.service" ];
-    before = [ "systemd-user-sessions.service" ];
+    after = [ "remote-fs.target" "nss-user-lookup.target" "home.mount" ];
     serviceConfig = {
       Type = "oneshot";
       RemainAfterExit = true;
       ExecStart = "${config.systemd.package}/lib/systemd/systemd-user-sessions start";
       ExecStop = "${config.systemd.package}/lib/systemd/systemd-user-sessions stop";
     };
+  };
+  # Plymouth otherwise waits systemd-user-sessions; use the early copy instead.
+  systemd.services.plymouth-quit.after = lib.mkForce [ "rc-local.service" "plymouth-start.service" "fast-user-sessions.service" ];
+  systemd.services.plymouth-quit-wait.after = lib.mkForce [ "rc-local.service" "plymouth-start.service" "fast-user-sessions.service" ];
+  # rex is a local terminal server; don't hold multi-user on network-online.
+  systemd.services.rex = {
+    after = lib.mkForce [ ];
+    wants = lib.mkForce [ ];
   };
   systemd.services.greetd.unitConfig = lib.mkForce {
     Wants = [ "fast-user-sessions.service" ];
