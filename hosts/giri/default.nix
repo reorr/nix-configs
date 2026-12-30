@@ -234,6 +234,12 @@ in
     ExecCondition = hmActivationNeeded;
     ExecStartPost = hmActivationMark;
   };
+  # AccountsService is only needed by the greeter/apps later; don't hold graphical.target.
+  systemd.services.accounts-daemon.wantedBy = lib.mkForce [ ];
+  systemd.timers.accounts-daemon-boot = {
+    wantedBy = [ "timers.target" ];
+    timerConfig = { OnBootSec = "0s"; Unit = "accounts-daemon.service"; };
+  };
   # Upstream orders systemd-user-sessions after network.target, delaying greeter
   # by ~0.7s while NetworkManager starts (Omarchy PR #19888). Mask it and run
   # our early copy before network; greetd/plymouth use fast-user-sessions.
@@ -252,10 +258,16 @@ in
   # Plymouth otherwise waits systemd-user-sessions; use the early copy instead.
   systemd.services.plymouth-quit.after = lib.mkForce [ "rc-local.service" "plymouth-start.service" "fast-user-sessions.service" ];
   systemd.services.plymouth-quit-wait.after = lib.mkForce [ "rc-local.service" "plymouth-start.service" "fast-user-sessions.service" ];
-  # rex is a local terminal server; don't hold multi-user on network-online.
+  # rex is a local terminal server; don't hold multi-user on network-online
+  # or on its own startup.
   systemd.services.rex = {
     after = lib.mkForce [ ];
     wants = lib.mkForce [ ];
+    wantedBy = lib.mkForce [ ];
+  };
+  systemd.timers.rex-boot = {
+    wantedBy = [ "timers.target" ];
+    timerConfig = { OnBootSec = "0s"; Unit = "rex.service"; };
   };
   systemd.services.greetd.unitConfig = lib.mkForce {
     Wants = [ "fast-user-sessions.service" ];
