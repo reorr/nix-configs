@@ -386,7 +386,9 @@ in
   };
   systemd.timers.tlp-boot = {
     wantedBy = [ "timers.target" ];
-    timerConfig = { OnBootSec = "0s"; Unit = "tlp-fast.service"; };
+    # Run after startup has finished; TLP init takes ~1.5s and otherwise
+    # extends boot completion while the greeter is already up.
+    timerConfig = { OnStartupSec = "4s"; Unit = "tlp-fast.service"; };
   };
   # /boot is off the boot critical path; mount it shortly after startup so
   # rebuilds/updates still see the ESP.
