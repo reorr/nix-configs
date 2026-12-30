@@ -32,6 +32,9 @@
     device = "/dev/nvme0n1p4";
     fsType = "btrfs";
     options = [ "compress=zstd" "noatime" "subvol=/home" ];
+    # Mount in initrd so userspace local-fs/boot doesn't wait for udev to
+    # rediscover the NVMe partition after switch-root.
+    neededForBoot = true;
   };
   fileSystems."/boot" = {
     device = "/dev/nvme0n1p1";

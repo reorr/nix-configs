@@ -118,6 +118,8 @@ in
         "-${pkgs.plymouth}/bin/plymouth quit --retain-splash"
       ];
     };
+    # Don't hold sysinit.target on plymouth's 93ms root-fs update.
+    systemd.services.plymouth-read-write.unitConfig.Before = lib.mkForce [ ];
     # CF-FV1 only: keep Intel KVM host support (QEMU/Incus VMs), drop unused
     # guest paths and the duplicate Xe GPU driver on the 6.18 LTS kernel.
     kernelPackages = lib.mkForce (pkgs.linuxPackagesFor (pkgs.linuxKernel.kernels.linux_6_18.override {
@@ -295,11 +297,9 @@ in
     wantedBy = [ "timers.target" ];
     timerConfig = { OnBootSec = "0s"; Unit = "NetworkManager.service"; };
   };
+  # Let NetworkManager's D-Bus activation start wpa_supplicant once; the boot
+  # timer raced it and caused a SIGTERM + immediate restart.
   systemd.services.wpa_supplicant.wantedBy = lib.mkForce [ ];
-  systemd.timers.wpa-supplicant-boot = {
-    wantedBy = [ "timers.target" ];
-    timerConfig = { OnBootSec = "0s"; Unit = "wpa_supplicant.service"; };
-  };
   # HM activation is not needed for the greeter; don't hold multi-user on it.
   systemd.services.home-manager-imo.wantedBy = lib.mkForce [ ];
   systemd.timers.home-manager-boot = {
@@ -323,7 +323,12 @@ in
   systemd.services.fast-user-sessions = {
     description = "Permit User Sessions (before network)";
     wantedBy = [ "multi-user.target" "greetd.service" ];
-    after = [ "systemd-journald.socket" "home.mount" ];
+    # Don't inherit After=basic.target: the greeter only needs local-fs and
+    # tmpfiles, so overlap this with dbus-broker/plymouth instead of waiting.
+    unitConfig.DefaultDependencies = false;
+    after = [ "systemd-journald.socket" "home.mount" "local-fs.target" "systemd-tmpfiles-setup.service" ];
+    before = [ "shutdown.target" "greetd.service" "plymouth-quit.service" "plymouth-quit-wait.service" ];
+    conflicts = [ "shutdown.target" ];
     serviceConfig = {
       Type = "oneshot";
       RemainAfterExit = true;
@@ -331,6 +336,15 @@ in
       ExecStop = "${config.systemd.package}/lib/systemd/systemd-user-sessions stop";
     };
   };
+  # nsncd does no caching; start it in parallel with basic instead of making
+  # systemd-logind wait ~0.35s through nss-user-lookup.target.
+  systemd.services.nscd = {
+    unitConfig.DefaultDependencies = false;
+    after = [ "local-fs.target" "systemd-journald.socket" "systemd-tmpfiles-setup.service" "system.slice" ];
+    before = [ "nss-lookup.target" "nss-user-lookup.target" "shutdown.target" ];
+    conflicts = [ "shutdown.target" ];
+  };
+  networking.resolvconf.extraConfig = "libc_restart=''";
   # Plymouth otherwise waits systemd-user-sessions; use the early copy instead.
   systemd.services.plymouth-quit.after = lib.mkForce [ "rc-local.service" "plymouth-start.service" "fast-user-sessions.service" ];
   systemd.services.plymouth-quit-wait.after = lib.mkForce [ "rc-local.service" "plymouth-start.service" "fast-user-sessions.service" ];
@@ -486,6 +500,8 @@ in
   systemd.services.airlock-defaults = {
     wantedBy = [ "greetd.service" ];
     before = [ "greetd.service" ];
+    # The cache is persisted; skip spawning bash when the seed already exists.
+    unitConfig.ConditionPathExists = "!/var/cache/astra-airlock/greeter.json";
     serviceConfig = {
       Type = "oneshot";
       RemainAfterExit = true;
