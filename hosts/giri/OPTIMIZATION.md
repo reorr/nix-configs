@@ -21,6 +21,7 @@ webcam, touchpad, TPM, Tailscale and greeter startup.
 | initrd trim | 15-frame 720p Plymouth theme, TGL-only i915 firmware, decompressed initrd modules, subset systemd /bin, trimmed TPM2 initrd libs, zstd -19 | 3 median | 17.513 s | 10.888 s | 1.068 s | 0.935 s | 2.067 s | 2.527 s | 1.928 s |
 | `4fad99e`-next kernel | CF-FV1-only 6.18 LTS config (298 kept module symbols, Btrfs/NVMe/TUN built in, ZSTD modules, no Rust/module BTF, BTF on for systemd BPF LSM) | 3 median | 17.393 s | 10.914 s | 1.068 s | 1.116 s | 1.939 s | 2.362 s | 1.877 s |
 | zram + wrappers | zram swap via OnStartupSec timer (off sysinit), suid-sgid wrappers off sysinit and before greetd | 3 median | 17.156 s | 10.898 s | 1.068 s | 1.045 s | 1.892 s | 2.156 s | 1.574 s |
+| defer background | logrotate-checkconf off multi-user; NM, Tailscale, TLP-pd, rex, HM, logrotate-checkconf timers OnStartupSec=3s | 3 median | 16.281 s | 10.938 s | 1.070 s | 1.043 s | 1.815 s | 1.439 s | 1.327 s |
 
 ## Notes
 
@@ -51,4 +52,12 @@ webcam, touchpad, TPM, Tailscale and greeter startup.
   zram (7.6 GB zstd swap priority 5) activated by timer after startup and
   verified with `swapon`/`zramctl`; wrappers created before greetd;
   no failed units; BTF/BPF LSM attached; KVM verified.
+- defer background: 3 boots 16.281 s / 16.323 s / 16.235 s (median 16.281 s).
+  Software-only median 5.367 s (vs 9.642 s pre-opt baseline, −44.3%).
+  Graphical target 1.327 s; userspace finish 1.439 s. `Startup finished` now
+  ends at the graphical/login path; NetworkManager, Tailscale, TLP-pd,
+  logrotate-checkconf, rex and HM timers were moved from OnBootSec=0 to
+  OnStartupSec=3s (they still run ~3s after the systemd manager starts).
+  Verified after timers fired: wired + Wi-Fi connected, Tailscale connected,
+  TLP-pd/logrotate-checkconf/zram/greetd active, no failed units, KVM, BPF LSM.
 - Firmware phase is not configurable from software; loaders/signing are fixed.

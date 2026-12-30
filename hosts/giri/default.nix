@@ -493,14 +493,14 @@ in
   systemd.services.tlp-pd.wantedBy = lib.mkForce [ ];
   systemd.timers.tlp-pd-boot = {
     wantedBy = [ "timers.target" ];
-    timerConfig = { OnBootSec = "0s"; Unit = "tlp-pd.service"; };
+    timerConfig = { OnStartupSec = "3s"; AccuracySec = "100ms"; Unit = "tlp-pd.service"; };
   };
   # Start network stack via timers instead of holding multi-user.target.
   systemd.targets.network.wantedBy = lib.mkForce [ ];
   systemd.services.NetworkManager.wantedBy = lib.mkForce [ ];
   systemd.timers.networkmanager-boot = {
     wantedBy = [ "timers.target" ];
-    timerConfig = { OnBootSec = "0s"; Unit = "NetworkManager.service"; };
+    timerConfig = { OnStartupSec = "3s"; AccuracySec = "100ms"; Unit = "NetworkManager.service"; };
   };
   # Let NetworkManager's D-Bus activation start wpa_supplicant once; the boot
   # timer raced it and caused a SIGTERM + immediate restart.
@@ -509,7 +509,7 @@ in
   systemd.services.home-manager-imo.wantedBy = lib.mkForce [ ];
   systemd.timers.home-manager-boot = {
     wantedBy = [ "timers.target" ];
-    timerConfig = { OnBootSec = "0s"; Unit = "home-manager-imo.service"; };
+    timerConfig = { OnStartupSec = "3s"; AccuracySec = "100ms"; Unit = "home-manager-imo.service"; };
   };
   systemd.services.home-manager-imo.serviceConfig = {
     ExecCondition = hmActivationNeeded;
@@ -562,7 +562,7 @@ in
   };
   systemd.timers.rex-boot = {
     wantedBy = [ "timers.target" ];
-    timerConfig = { OnBootSec = "0s"; Unit = "rex.service"; };
+    timerConfig = { OnStartupSec = "3s"; AccuracySec = "100ms"; Unit = "rex.service"; };
   };
   systemd.services.greetd.unitConfig = lib.mkForce {
     Wants = [ "fast-user-sessions.service" ];
@@ -572,6 +572,12 @@ in
   # Wrappers are needed for later auth, not for sysinit; let sysinit pass and
   # order them before greetd instead.
   systemd.services.suid-sgid-wrappers.unitConfig.Before = lib.mkForce [ ];
+  # Logrotate config check is background work; don't hold multi-user on it.
+  systemd.services.logrotate-checkconf.wantedBy = lib.mkForce [ ];
+  systemd.timers.logrotate-checkconf-boot = {
+    wantedBy = [ "timers.target" ];
+    timerConfig = { OnStartupSec = "3s"; AccuracySec = "100ms"; Unit = "logrotate-checkconf.service"; };
+  };
   # Start tailscaled early under a local unit so its package unit's
   # NetworkManager/network-online ordering doesn't hold up boot.
   systemd.services.tailscaled = {
@@ -602,7 +608,7 @@ in
   };
   systemd.timers.tailscaled-boot = {
     wantedBy = [ "timers.target" ];
-    timerConfig = { OnBootSec = "0s"; Unit = "tailscaled-fast.service"; };
+    timerConfig = { OnStartupSec = "3s"; AccuracySec = "100ms"; Unit = "tailscaled-fast.service"; };
   };
   # TLP's package unit waits multi-user + NetworkManager; keep it enabled (TLP
   # checks that to decide whether to apply settings) but skip it and run init early.
