@@ -210,6 +210,12 @@ in
     wantedBy = [ "timers.target" ];
     timerConfig = { OnBootSec = "0s"; Unit = "wpa_supplicant.service"; };
   };
+  # HM activation is not needed for the greeter; don't hold multi-user on it.
+  systemd.services.home-manager-imo.wantedBy = lib.mkForce [ ];
+  systemd.timers.home-manager-boot = {
+    wantedBy = [ "timers.target" ];
+    timerConfig = { OnBootSec = "0s"; Unit = "home-manager-imo.service"; };
+  };
   # Upstream orders systemd-user-sessions after network.target, delaying greeter
   # by ~0.7s while NetworkManager starts (Omarchy PR #19888). Mask it and run
   # our early copy before network; greetd/plymouth use fast-user-sessions.
