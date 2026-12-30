@@ -2,6 +2,16 @@
 
 let
   rootDevice = "/dev/nvme0n1p4";
+
+  # Tiny static helper replaces btrfs-progs/coreutils/util-linux in the initrd.
+  rollback = pkgs.pkgsStatic.stdenv.mkDerivation {
+    pname = "giri-rollback";
+    version = "1";
+    dontUnpack = true;
+    buildInputs = [ pkgs.linuxHeaders ];
+    buildPhase = ''$CC -O2 -static -Wall -o rollback ${./rollback.c}'';
+    installPhase = ''install -Dm755 rollback $out/bin/rollback'';
+  };
 in
 {
   # ── Ephemeral root ─────────────────────────────────────────────────────────
@@ -14,18 +24,13 @@ in
     unitConfig.DefaultDependencies = "no";
     requires = [ "${utils.escapeSystemdPath rootDevice}.device" ];
     after = [ "${utils.escapeSystemdPath rootDevice}.device" "local-fs-pre.target" ];
-    serviceConfig.Type = "oneshot";
-    path = [ pkgs.btrfs-progs pkgs.coreutils pkgs.util-linux ];
-    script = ''
-      set -e
-      mkdir -p /btrfs_tmp
-      mount -o subvol=/ ${rootDevice} /btrfs_tmp
-      btrfs subvolume delete -R /btrfs_tmp/root
-      btrfs subvolume snapshot /btrfs_tmp/root-blank /btrfs_tmp/root
-      umount /btrfs_tmp
-    '';
+    serviceConfig = {
+      Type = "oneshot";
+      ExecStart = "/bin/rollback";
+    };
   };
 
+  boot.initrd.systemd.extraBin.rollback = "${rollback}/bin/rollback";
   boot.initrd.supportedFilesystems = [ "btrfs" ];
 
   # /persist must be mounted before activation so impermanence can bind-mount
@@ -52,6 +57,8 @@ in
       { directory = "/var/lib/mandara-login"; user = "root"; group = "root"; mode = "0755"; }
       { directory = "/var/lib/mandara-login/wallpapers"; user = "root"; group = "root"; mode = "1777"; }
       "/root/.ssh"
+      # Nix flake/eval cache: avoid re-downloading inputs after every reboot
+      { directory = "/root/.cache/nix"; user = "root"; group = "root"; mode = "0700"; }
     ];
     files = [
       "/etc/machine-id"
@@ -67,6 +74,8 @@ in
   # database containers (postgres, redis, …) keep their data across reboots.
   virtualisation.docker = {
     enable = true;
+    # Start on first socket use instead of blocking boot (no containers need to autostart).
+    enableOnBoot = false;
     storageDriver = "btrfs";
     daemon.settings = {
       data-root = "/persist/var/lib/docker";

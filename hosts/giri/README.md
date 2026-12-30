@@ -2,7 +2,7 @@
 
 niri + Mandara, Secure Boot (Lanzaboote), plain btrfs (no LUKS), ephemeral
 root (impermanence + btrfs rollback), **systemd-homed** encrypted home,
-greetd + Airlock (Material 3 Quickshell design greeter) login, Plymouth (mikuboot).
+greetd + Airlock (Material 3 Quickshell design greeter) login.
 
 ## One-time setup after the first boot
 
@@ -34,7 +34,7 @@ Then log in at the Airlock prompt (username `imo` + the password you set).
   every boot; `/persist` holds the state worth keeping (incl. docker data-root).
   `root-blank` is created right after install:
   `btrfs subvolume snapshot /btrfsmnt/root /btrfsmnt/root-blank`.
-- `hosts/giri/default.nix` — boot (Lanzaboote, plymouth + mikuboot, greetd +
+- `hosts/giri/default.nix` — boot (Lanzaboote, trimmed initrd, greetd +
   Airlock under cage), systemd-homed, and a systemd **user** service that runs
   the Home-Manager activation at login (the homed home only exists while
   logged in). `hosts/giri/patches/airlock-userdb.patch` teaches Airlock's user

@@ -12,27 +12,35 @@
       # see CAVEATS: without this the ESP accumulates a UKI + initrd per gen
       configurationLimit = 3;
     };
+    # No menu delay; hold/press a key at boot to open systemd-boot menu.
+    loader.timeout = 0;
     # Boot splash (mikuboot plymouth theme)
     plymouth = {
       enable = true;
       theme = "mikuboot";
       themePackages = [ pkgs.mikuboot ];
     };
+    # Confirmed i915 fix (Omarchy #17471): zero the console fb0 while Plymouth
+    # still owns DRM, then retain splash so greetd/cage takes over directly.
+    systemd.services.plymouth-quit.serviceConfig = {
+      ExecStartPre = "-${pkgs.coreutils}/bin/dd if=/dev/zero of=/dev/fb0 bs=1M count=16";
+      ExecStart = lib.mkForce [
+        ""
+        "-${pkgs.plymouth}/bin/plymouth quit --retain-splash"
+      ];
+    };
     consoleLogLevel = 0;  # kernel messages: emergencies only
-    # VM testing: video=Virtual-1 gives the virtio-gpu output a 2160x1440 mode
     kernelParams = [
       "quiet"                          # suppress kernel + systemd console output
       "rd.systemd.show_status=false"    # no initrd unit status spam
       "systemd.show_status=false"       # no boot unit status spam
       "console=tty0"
-      "video=Virtual-1:2160x1440@60"
     ];
+    # Root + TPM + i915 for early KMS/Plymouth splash.
     initrd.availableKernelModules = [
-      "nvme" "nvme_core" "sd_mod" "sr_mod"        # internal NVMe
-      "tpm_crb" "tpm_tis"                          # TPM (pcrphase expects /dev/tpm0)
-      "i915"                                       # Iris Xe DRM/KMS: early Plymouth splash
-      "virtio_pci" "virtio_blk" "virtio_scsi" "virtio_net" # VM testing
-      "xhci_pci" "usbhid" "usb_storage" "uas"      # USB (recovery, install USB)
+      "nvme" "nvme_core"                 # internal NVMe root
+      "tpm_crb" "tpm_tis"                 # TPM (pcrphase expects /dev/tpm0)
+      "i915"                               # Iris Xe early KMS for Plymouth
     ];
   };
 
@@ -104,6 +112,35 @@
 
   networking.hostName = "giri";
   networking.networkmanager.enable = true;
+  networking.modemmanager.enable = false;   # no WWAN modem on CF-FV1
+  # Boot does not need a network lease; SSH/agents/tailscale come up async.
+  systemd.services.NetworkManager-wait-online.wantedBy = lib.mkForce [ ];
+  # Upstream orders systemd-user-sessions after network.target, delaying greeter
+  # by ~0.7s while NetworkManager starts (Omarchy PR #19888). Run our copy before
+  # network and let greetd use it instead.
+  systemd.services.fast-user-sessions = {
+    description = "Permit User Sessions (before network)";
+    wantedBy = [ "multi-user.target" "greetd.service" ];
+    after = [ "remote-fs.target" "nss-user-lookup.target" "home.mount" "home-manager-imo.service" ];
+    before = [ "systemd-user-sessions.service" ];
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+      ExecStart = "${config.systemd.package}/lib/systemd/systemd-user-sessions start";
+      ExecStop = "${config.systemd.package}/lib/systemd/systemd-user-sessions stop";
+    };
+  };
+  systemd.services.greetd.unitConfig = lib.mkForce {
+    Wants = [ "fast-user-sessions.service" ];
+    After = [ "fast-user-sessions.service" "getty@tty1.service" "plymouth-quit-wait.service" ];
+    Conflicts = [ "getty@tty1.service" ];
+  };
+  # Don't block multi-user/graphical target on tailscale; start it via timer.
+  systemd.services.tailscaled.wantedBy = lib.mkForce [ ];
+  systemd.timers.tailscaled-boot = {
+    wantedBy = [ "timers.target" ];
+    timerConfig = { OnBootSec = "1s"; Unit = "tailscaled.service"; };
+  };
 
   hardware.graphics.enable = true;
   hardware.enableRedistributableFirmware = true;   # iwlwifi / i915 / ... firmware
