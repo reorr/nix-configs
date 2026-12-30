@@ -213,8 +213,33 @@
   services.fprintd.enable = true;  # fingerprint auth (Synaptics 06cb:00c6); enroll with `fprintd-enroll`
 
   # Lid switch: suspend on battery, stay awake on AC. (Docked is irrelevant here.)
+  # AC + closed lid = server mode: stay awake for agents, max performance.
+  # Battery + open lid = laptop mode: efficient power profile.
   services.logind.lidSwitch = "suspend";
   services.logind.lidSwitchExternalPower = "ignore";
+
+  services.tlp = {
+    enable = true;
+    pd.enable = true;  # net.hadess.PowerProfiles D-Bus for Mandara widget
+    settings = {
+      CPU_SCALING_GOVERNOR_ON_AC = "performance";
+      CPU_SCALING_GOVERNOR_ON_BAT = "powersave";
+      CPU_ENERGY_PERF_POLICY_ON_AC = "performance";
+      CPU_ENERGY_PERF_POLICY_ON_BAT = "balance_power";
+      CPU_ENERGY_PERF_POLICY_ON_SAV = "power";
+      WIFI_POWER_SAVE_ON_AC = 0;
+      WIFI_POWER_SAVE_ON_BAT = 1;
+      RUNTIME_PM_ON_AC = "auto";
+      RUNTIME_PM_ON_BAT = "auto";
+      USB_AUTOSUSPEND = 1;
+      SOUND_POWER_SAVE_ON_AC = 0;
+      SOUND_POWER_SAVE_ON_BAT = 1;
+      PCIE_ASPM_ON_AC = "default";
+      PCIE_ASPM_ON_BAT = "powersave";
+      PCIE_ASPM_ON_SAV = "powersave";
+      NMI_WATCHDOG = 0;
+    };
+  };
 
   # Passwordless sudo for the `wheel` group (imo is a member).
   security.sudo.wheelNeedsPassword = false;
