@@ -56,6 +56,9 @@ in
       # unlocked
       { directory = "/var/lib/mandara-login"; user = "root"; group = "root"; mode = "0755"; }
       { directory = "/var/lib/mandara-login/wallpapers"; user = "root"; group = "root"; mode = "1777"; }
+      # Airlock greeter settings + synced Mandara dynamic scheme (plaintext
+      # colors/settings only); keeps the Dynamic scheme across the root wipe.
+      { directory = "/var/cache/astra-airlock"; user = "greeter"; group = "greeter"; mode = "0755"; }
       "/root/.ssh"
       # Nix flake/eval cache: avoid re-downloading inputs after every reboot
       { directory = "/root/.cache/nix"; user = "root"; group = "root"; mode = "0700"; }

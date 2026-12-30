@@ -1,5 +1,71 @@
 { config, lib, pkgs, zenBrowser, heliumBrowser, llmHarnesses, helixOverlay, wheelpad-go-src, ... }:
 
+let
+  # Mandara renders its full M3 palette for Airlock; install it where Airlock's
+  # SchemeDiscovery reads per-user dynamic schemes.
+  airlock-mandara-sync = pkgs.writeShellApplication {
+    name = "airlock-mandara-sync";
+    runtimeInputs = with pkgs; [ coreutils jq ];
+    text = ''
+      src=/home/imo/.local/state/mandara/airlock-scheme.json
+      dst=/var/cache/astra-airlock/schemes/dynamic/imo
+      [ -r "$src" ] || exit 0
+
+      jq -e '
+        def colour: type == "string" and test("^#[0-9a-fA-F]{6}$");
+        . as $root
+        | ($root.mode == "dark" or $root.mode == "light")
+        and ($root.dark | type == "object") and ($root.light | type == "object")
+        and ([$root.dark, $root.light]
+             | all(.[]; length > 0 and all(to_entries[];
+                 (.key | test("^[A-Za-z][A-Za-z0-9]*$")) and (.value | colour))))
+        and (["primary", "onPrimary", "surface", "surfaceContainer", "onSurface", "outline"]
+             | all(.[]; ($root.dark[.] | colour) and ($root.light[.] | colour)))
+      ' "$src" >/dev/null
+      mode=$(jq -r '.mode' "$src")
+
+      install -d -m 0755 "$dst"
+      tmp_dark=$(mktemp "$dst/.dark.XXXXXX")
+      tmp_light=$(mktemp "$dst/.light.XXXXXX")
+      tmp_cfg=$(mktemp)
+      trap 'rm -f "$tmp_dark" "$tmp_light" "$tmp_cfg"' EXIT
+      jq -S '.dark' "$src" > "$tmp_dark"
+      jq -S '.light' "$src" > "$tmp_light"
+      chmod 0644 "$tmp_dark" "$tmp_light"
+      mv -f "$tmp_dark" "$dst/dark.json"
+      mv -f "$tmp_light" "$dst/light.json"
+
+      # Keep Airlock's light/dark choice aligned with Mandara's active mode.
+      gcfg=/var/cache/astra-airlock/greeter.json
+      if [ -e "$gcfg" ] && jq --arg mode "$mode" '
+        .settings = ((.settings // {}) + {schemeMode: $mode})
+        | .userSettings = ((.userSettings // {}) | with_entries(.value = ((.value // {}) + {schemeMode: $mode})))
+      ' "$gcfg" > "$tmp_cfg"; then
+        chmod 0644 "$tmp_cfg"
+        if [ "$(id -u)" -eq 0 ]; then
+          install -o greeter -g greeter -m 0644 "$tmp_cfg" "$gcfg"
+        else
+          /run/wrappers/bin/sudo -n install -o greeter -g greeter -m 0644 "$tmp_cfg" "$gcfg"
+        fi
+      fi
+    '';
+  };
+
+  airlock-greeter-seed = pkgs.writeText "airlock-greeter.json" (builtins.toJSON {
+    lastUser = "imo";
+    settings = {
+      schemeName = "dynamic";
+      schemeFlavour = "default";
+      schemeMode = "dark";
+    };
+    userSessions.imo = "niri";
+    userSettings.imo = {
+      schemeName = "dynamic";
+      schemeFlavour = "default";
+      schemeMode = "dark";
+    };
+  });
+in
 {
   boot = {
     # Lanzaboote replaces systemd-boot; it signs the UKI with the sbctl keys
@@ -83,7 +149,8 @@
       heliumBrowser    # Helium Browser (flake)
     ]
     # LLM agent harnesses (llm-agents.nix): shared with darwin
-    ++ llmHarnesses;
+    ++ llmHarnesses
+    ++ [ airlock-mandara-sync ];
 
   # Default applications (mimeapps.list in /etc/xdg)
   xdg.mime.defaultApplications = {
@@ -203,9 +270,23 @@
         "${lib.getExe pkgs.cage} -s -- ${lib.getExe pkgs.airlock} >/dev/null 2>&1";
     };
   };
-  services.displayManager.airlock = {
-    enable = true;
-    syncDynamicScheme.enable = true;  # wheel can push the desktop theme to the greeter
+  services.displayManager.airlock.enable = true;
+  # Fresh greeter cache starts on Dynamic (Mandara's synced palette); later
+  # selections are kept in the persisted /var/cache/astra-airlock.
+  systemd.services.airlock-defaults = {
+    wantedBy = [ "greetd.service" ];
+    before = [ "greetd.service" ];
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+    };
+    script = ''
+      cfg=/var/cache/astra-airlock/greeter.json
+      if [ ! -e "$cfg" ]; then
+        ${pkgs.coreutils}/bin/install -d -o greeter -g greeter -m 0755 /var/cache/astra-airlock
+        ${pkgs.coreutils}/bin/install -o greeter -g greeter -m 0644 ${airlock-greeter-seed} "$cfg"
+      fi
+    '';
   };
   users.users.greeter.extraGroups = [ "video" "input" ];  # DRM + input for cage
   services.seatd.enable = true;  # libseat seat for cage (greeter has no logind session)

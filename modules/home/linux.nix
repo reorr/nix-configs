@@ -1,5 +1,9 @@
 { config, pkgs, ... }:
 
+let
+  airlockSchemeTemplate = ./airlock-scheme.json.j2;
+  airlockSchemeSync = "/run/current-system/sw/bin/airlock-mandara-sync";
+in
 {
   imports = [ ./common.nix ];
 
@@ -38,9 +42,12 @@
   #   via the portal's OpenURI, which xdg-desktop-portal 1.22 rejects for
   #   file:// URIs ("Not handling file uri ..."); with a preferred file
   #   manager configured mandara spawns it directly instead of the portal.
+  # - Airlock dynamic scheme: a Mandara user template writes the full M3
+  #   palette for both modes; the templates-rendered hook copies it to
+  #   Airlock's dynamic scheme cache.
   systemd.user.services.mandara-wallpaper = {
     Unit = {
-      Description = "Seed Mandara defaults (wallpaper, file manager) if unset";
+      Description = "Seed Mandara defaults (wallpaper, file manager) and sync Airlock scheme";
       After = [ "mandara.service" ];
       PartOf = [ "mandara.service" ];
     };
@@ -49,7 +56,7 @@
       Type = "oneshot";
       RemainAfterExit = true;
       ExecStart = "${pkgs.writeShellScript "mandara-defaults" ''
-        export PATH=${config.programs.mandara.package}/bin:$PATH
+        export PATH=${config.programs.mandara.package}/bin:${pkgs.jq}/bin:$PATH
         cur=""
         for _ in $(seq 1 30); do
           cur=$(mandara msg wallpaper current 2>/dev/null) && break
@@ -63,6 +70,40 @@
         case "$fm" in
           *'"data":""'*) mandara msg config set /apps/file_manager nautilus || true ;;
         esac
+
+        cfg=$(mandara msg --json config get 2>/dev/null || true)
+        if [ -n "$cfg" ]; then
+          current=$(printf '%s' "$cfg" | jq -c '.data | {
+            enabled: .integrations.app_themes.user.airlock.enabled,
+            content: .integrations.app_themes.user.airlock.content,
+            output: .integrations.app_themes.user.airlock.output_path,
+            rules: .hooks.rules
+          }')
+          next=$(printf '%s' "$cfg" | jq -c --rawfile content "${airlockSchemeTemplate}" --arg sync "${airlockSchemeSync}" '
+            .data
+            | .integrations.app_themes.user.airlock = {
+                enabled: true,
+                content: $content,
+                output_path: "~/.local/state/mandara/airlock-scheme.json"
+              }
+            | .hooks.enabled = true
+            | .hooks.rules = (
+                ((.hooks.rules // []) | map(select(.event != "templates-rendered" or .command != $sync)))
+                + [{event: "templates-rendered", command: $sync, enabled: true, timeout_s: 10}]
+              )
+          ')
+          wanted=$(printf '%s' "$next" | jq -c '{
+            enabled: .integrations.app_themes.user.airlock.enabled,
+            content: .integrations.app_themes.user.airlock.content,
+            output: .integrations.app_themes.user.airlock.output_path,
+            rules: .hooks.rules
+          }')
+          if [ "$current" != "$wanted" ]; then
+            mandara msg --json config apply "$next" >/dev/null 2>&1 || true
+            mandara msg --json theme export >/dev/null 2>&1 || true
+          fi
+          "${airlockSchemeSync}" || true
+        fi
         exit 0
       ''}";
     };

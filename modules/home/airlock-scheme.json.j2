@@ -1,0 +1,17 @@
+{
+  "mode": "{{ mode }}",
+  "dark": {
+    "success": "{{ colors.success_emerald.dark.hex }}",
+    "onSuccess": "{{ colors.success_emerald.dark | blend('#000000', 0.8) }}",
+    "successContainer": "{{ colors.success_emerald.dark | blend(colors.surface_container.dark.hex, 0.8) }}",
+    "onSuccessContainer": "{{ colors.success_emerald.dark.hex }}",
+<* for name, c in colors *>    "{{ name | camel_case }}": "{{ c.dark.hex }}"<* if not loop.last *>,<* endif *>
+<* endfor *>  },
+  "light": {
+    "success": "{{ colors.success_emerald.light.hex }}",
+    "onSuccess": "{{ colors.success_emerald.light | blend('#ffffff', 0.8) }}",
+    "successContainer": "{{ colors.success_emerald.light | blend(colors.surface_container.light.hex, 0.8) }}",
+    "onSuccessContainer": "{{ colors.success_emerald.light.hex }}",
+<* for name, c in colors *>    "{{ name | camel_case }}": "{{ c.light.hex }}"<* if not loop.last *>,<* endif *>
+<* endfor *>  }
+}
