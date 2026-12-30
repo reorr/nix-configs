@@ -267,10 +267,17 @@ in
       # to stderr, which greetd connects to tty1 — without this you see
       # console text flash before the greeter draws.
       command = lib.mkForce
-        "${lib.getExe pkgs.cage} -s -- ${lib.getExe pkgs.airlock} >/dev/null 2>&1";
+        "${lib.escapeShellArgs ([
+          (lib.getExe pkgs.cage) "-s" "--" (lib.getExe pkgs.airlock)
+        ] ++ config.services.displayManager.airlock.extraArgs)} >/dev/null 2>&1";
     };
   };
-  services.displayManager.airlock.enable = true;
+  # Match niri's internal panel scale; wlr-randr applies it inside cage.
+  systemd.services.greetd.path = [ pkgs.wlr-randr ];
+  services.displayManager.airlock = {
+    enable = true;
+    extraArgs = [ "--output" "eDP-1" "--scale" "1.25" ];
+  };
   # Fresh greeter cache starts on Dynamic (Mandara's synced palette); later
   # selections are kept in the persisted /var/cache/astra-airlock.
   systemd.services.airlock-defaults = {
