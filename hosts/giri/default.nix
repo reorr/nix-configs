@@ -127,6 +127,13 @@
     KERNEL=="uinput", SUBSYSTEM=="misc", GROUP="input", MODE="0660", OPTIONS+="static_node=uinput"
   '';
 
+  # Synaptics touchpad (i2c-SYNA0103:00) fires ~1 wakeup interrupt every 0.4s during
+  # s2idle, keeping the SoC out of deep idle and draining ~40% battery over 8h.
+  # It never actually wakes the system, so disable it as a wake source (power button
+  # and lid still wake). This firmware has no S3, only s2idle (S0).
+  # serio0 (i8042 PS/2 keyboard port) also fires (1759 events) — disable it too;
+  # the built-in keyboard won't wake the laptop, use the power button.
+
   # wheelpad-go config: CF-FV1 square Synaptics touchpad (SYNA0103, 771x771).
   environment.etc."wheelpad/config.toml".text = ''
     [device]
@@ -182,6 +189,8 @@
   nixpkgs.overlays = [ helixOverlay (import ./overlay.nix { inherit lib wheelpad-go-src; }) ];
   systemd.tmpfiles.rules = [
     "d /usr/share 0755 root root -"
+    "w /sys/bus/i2c/devices/i2c-SYNA0103:00/power/wakeup - - - - disabled"
+    "w /sys/bus/serio/devices/serio0/power/wakeup - - - - disabled"
     "L+ /usr/share/wayland-sessions - - - - ${config.services.displayManager.sessionData.desktops}/share/wayland-sessions"
     "L+ /usr/share/xsessions - - - - ${config.services.displayManager.sessionData.desktops}/share/xsessions"
     # Airlock reads the greeter avatar/wallpaper from its own cache dirs
