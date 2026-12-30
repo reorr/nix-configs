@@ -65,13 +65,106 @@ let
     printf '%s\n' '${hmGeneration}' > /home/imo/.local/state/home-manager/boot-activated
   '';
 
-  # mikuboot ships an unused source.gif (~4MB) alongside the 30 frames its
-  # script actually loads; strip it from the initrd theme copy.
-  mikubootLean = pkgs.runCommand "mikuboot-plymouth-lean" { } ''
-    mkdir -p $out/share/plymouth/themes/mikuboot
-    cp -r ${pkgs.mikuboot}/share/plymouth/themes/mikuboot/. $out/share/plymouth/themes/mikuboot/
-    chmod -R u+w $out/share/plymouth/themes/mikuboot
-    rm -f $out/share/plymouth/themes/mikuboot/source.gif
+  # mikuboot's 30 1080p RGBA frames cost ~5.2MB and ~250MB of decoded pixels.
+  # Keep the same animation cycle with 15 720p indexed frames; no Image.Text
+  # (no LUKS/password prompt in initrd).
+  mikubootLean = pkgs.runCommand "mikuboot-plymouth-lean" {
+    nativeBuildInputs = [ pkgs.imagemagick ];
+  } ''
+    theme=$out/share/plymouth/themes/mikuboot
+    src=${pkgs.mikuboot}/share/plymouth/themes/mikuboot
+    mkdir -p "$theme"
+    cp "$src/mikuboot.plymouth" "$theme/"
+    sed -i "s,${pkgs.mikuboot}/share/plymouth/themes/mikuboot,$theme,g" "$theme/mikuboot.plymouth"
+    for i in $(seq 1 2 29); do
+      out=$((i / 2 + 1))
+      magick "$src/frame_$i.png" -resize 1280x720 -alpha off -colors 128 \
+        -strip "PNG8:$theme/frame_$out.png"
+    done
+    cat > "$theme/mikuboot.script" <<'EOF'
+// Screen size
+screen.w = Window.GetWidth(0);
+screen.h = Window.GetHeight(0);
+screen.half.w = Window.GetWidth(0) / 2;
+screen.half.h = Window.GetHeight(0) / 2;
+
+state.status = "play";
+state.time = 0.0;
+
+for (i = 0; i < 15; i++)
+  flyingman_image[i] = Image("frame_" + (i+1) + ".png");
+flyingman_sprite = Sprite();
+
+flyingman_sprite.SetX(Window.GetX() + (Window.GetWidth(0) / 2 - flyingman_image[0].GetWidth() / 2));
+flyingman_sprite.SetY(Window.GetY() + (Window.GetHeight(0) / 2 - flyingman_image[0].GetHeight() / 2));
+
+progress = 0;
+
+fun refresh_callback ()
+  {
+    flyingman_sprite.SetImage(flyingman_image[Math.Int(progress / 6) % 15]);
+    progress++;
+  }
+
+Plymouth.SetRefreshFunction (refresh_callback);
+
+fun DisplayQuestionCallback(prompt, entry) {
+    state.status = "play";
+}
+Plymouth.SetDisplayQuestionFunction(DisplayQuestionCallback);
+
+fun DisplayPasswordCallback(nil, bulletCount) {
+    state.status = "pause";
+}
+Plymouth.SetDisplayPasswordFunction(DisplayPasswordCallback);
+
+fun DisplayNormalCallback() {
+    state.status = "play";
+}
+Plymouth.SetDisplayNormalFunction(DisplayNormalCallback);
+
+fun MessageCallback(text) {
+    state.status = "play";
+}
+Plymouth.SetMessageFunction(MessageCallback);
+EOF
+  '';
+
+  # Only the handful of systemd CLI tools the initrd units actually invoke;
+  # avoids copying 5.6MB of systemd-nspawn/repart/bootctl/etc into /bin.
+  systemdInitrdBin = pkgs.runCommand "systemd-initrd-bin" { } ''
+    mkdir -p $out/bin
+    for b in systemctl udevadm systemd-tmpfiles systemd-ask-password systemd-tty-ask-password-agent; do
+      ln -s ${config.boot.initrd.systemd.package}/bin/$b $out/bin/$b
+    done
+  '';
+
+  # Stage-1 module closure: drop non-Tigerlake i915 firmware and decompress
+  # the handful of initrd modules so the kernel loads them directly.
+  moduleClosureSrc = pkgs.makeModulesClosure {
+    rootModules = config.boot.initrd.availableKernelModules ++ config.boot.initrd.kernelModules;
+    kernel = config.system.modulesTree;
+    firmware = config.hardware.firmware;
+    allowMissing = config.boot.initrd.allowMissingModules;
+    inherit (config.boot.initrd) extraFirmwarePaths;
+  };
+  modulesClosureGiri = pkgs.runCommand "linux-${config.boot.kernelPackages.kernel.modDirVersion}-modules-shrunk-giri" {
+    nativeBuildInputs = with pkgs; [ xz zstd kmod ];
+  } ''
+    cp -a ${moduleClosureSrc} $out
+    chmod -R u+w $out
+    if [ -d $out/lib/firmware/i915 ]; then
+      find $out/lib/firmware/i915 -type f ! -name 'tgl_*' -delete
+    fi
+    find $out/lib/modules -name '*.ko.xz' -print0 | while IFS= read -r -d "" f; do
+      xz -dc "$f" > "''${f%.xz}"
+      rm "$f"
+    done
+    find $out/lib/modules -name '*.ko.zst' -print0 | while IFS= read -r -d "" f; do
+      zstd -dc "$f" > "''${f%.zst}"
+      rm "$f"
+    done
+    depmod -b $out -a ${config.boot.kernelPackages.kernel.modDirVersion}
   '';
 
   airlock-greeter-seed = pkgs.writeText "airlock-greeter.json" (builtins.toJSON {
@@ -120,6 +213,28 @@ in
     };
     # Don't hold sysinit.target on plymouth's 93ms root-fs update.
     systemd.services.plymouth-read-write.unitConfig.Before = lib.mkForce [ ];
+    initrd.compressorArgs = [ "-19" ];
+    # TPM2 early SRK setup without the whole tpm2-tss directory (which pulls
+    # curl/FAPI and FIDO2/LUKS is unused here).
+    initrd.systemd.tpm2.enable = false;
+    initrd.systemd.fido2.enable = false;
+    initrd.systemd.additionalUpstreamUnits = [
+      "tpm2.target"
+      "systemd-tpm2-setup-early.service"
+      "systemd-pcrextend.socket"
+      "systemd-pcrextend@.service"
+    ];
+    initrd.systemd.storePaths = [
+      "${config.boot.initrd.systemd.package}/lib/systemd/systemd-tpm2-setup"
+      "${config.boot.initrd.systemd.package}/lib/systemd/system-generators/systemd-tpm2-generator"
+      "${config.boot.initrd.systemd.package}/lib/systemd/systemd-pcrextend"
+      "${pkgs.tpm2-tss}/lib/libtss2-esys.so.0"
+      "${pkgs.tpm2-tss}/lib/libtss2-mu.so.0"
+      "${pkgs.tpm2-tss}/lib/libtss2-rc.so.0"
+      "${pkgs.tpm2-tss}/lib/libtss2-sys.so.1"
+      "${pkgs.tpm2-tss}/lib/libtss2-tcti-device.so.0"
+      "${pkgs.tpm2-tss}/lib/libtss2-tctildr.so.0"
+    ];
     # CF-FV1 only: keep Intel KVM host support (QEMU/Incus VMs), drop unused
     # guest paths and the duplicate Xe GPU driver on the 6.18 LTS kernel.
     kernelPackages = lib.mkForce (pkgs.linuxPackagesFor (pkgs.linuxKernel.kernels.linux_6_18.override {
@@ -162,7 +277,7 @@ in
     initrd.systemd.managerEnvironment.SYSTEMD_DEFAULT_MOUNT_RATE_LIMIT_BURST = "1000";
     initrd.systemd.initrdBin = lib.mkForce [
       pkgs.coreutils
-      config.boot.initrd.systemd.package
+      systemdInitrdBin
       pkgs.kmod
       pkgs.bashInteractive
     ];
@@ -193,6 +308,8 @@ in
     };
     initrd.systemd.services.plymouth-start.after = lib.mkAfter [ "systemd-modules-load.service" ];
   };
+
+  system.build.modulesClosure = lib.mkForce modulesClosureGiri;
 
   # No boot service needs UTMP boot records, ESP random-seed writes, or the
   # userspace TPM NvPCR anchor cleanup; all sit on sysinit or touch /boot.
