@@ -566,9 +566,12 @@ in
   };
   systemd.services.greetd.unitConfig = lib.mkForce {
     Wants = [ "fast-user-sessions.service" ];
-    After = [ "fast-user-sessions.service" "getty@tty1.service" "plymouth-quit-wait.service" ];
+    After = [ "fast-user-sessions.service" "getty@tty1.service" "plymouth-quit-wait.service" "suid-sgid-wrappers.service" ];
     Conflicts = [ "getty@tty1.service" ];
   };
+  # Wrappers are needed for later auth, not for sysinit; let sysinit pass and
+  # order them before greetd instead.
+  systemd.services.suid-sgid-wrappers.unitConfig.Before = lib.mkForce [ ];
   # Start tailscaled early under a local unit so its package unit's
   # NetworkManager/network-online ordering doesn't hold up boot.
   systemd.services.tailscaled = {
@@ -630,6 +633,45 @@ in
     wantedBy = [ "timers.target" ];
     timerConfig = { OnStartupSec = "4s"; Unit = "boot.mount"; };
   };
+  systemd.services.zram-swap-late = {
+    description = "Activate compressed zram swap after startup";
+    unitConfig.DefaultDependencies = false;
+    after = [ "local-fs.target" "systemd-journald.socket" "system.slice" ];
+    before = [ "shutdown.target" ];
+    conflicts = [ "shutdown.target" ];
+    path = [ pkgs.kmod pkgs.util-linux pkgs.coreutils ];
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+      ExecStart = pkgs.writeShellScript "zram-swap-late" ''
+        set -euo pipefail
+        if [ ! -b /dev/zram0 ]; then
+          modprobe zram num_devices=1
+          for _ in $(seq 1 100); do
+            [ -b /dev/zram0 ] && break
+            sleep 0.02
+          done
+        fi
+        echo zstd > /sys/block/zram0/comp_algorithm
+        mem_kb=
+        while read -r key value _; do
+          if [ "$key" = "MemTotal:" ]; then mem_kb=$value; break; fi
+        done < /proc/meminfo
+        echo $(( mem_kb * 1024 * 50 / 100 )) > /sys/block/zram0/disksize
+        mkswap /dev/zram0 >/dev/null
+        swapon -p 5 --discard /dev/zram0
+      '';
+    };
+  };
+  systemd.timers.zram-swap-late = {
+    description = "Activate zram swap soon after boot";
+    wantedBy = [ "timers.target" ];
+    timerConfig = {
+      OnStartupSec = "3s";
+      AccuracySec = "100ms";
+      Unit = "zram-swap-late.service";
+    };
+  };
 
   hardware.graphics.enable = true;
   hardware.enableRedistributableFirmware = true;   # iwlwifi / i915 / ... firmware
@@ -644,7 +686,9 @@ in
     "${pkgs.gsettings-desktop-schemas}/share/gsettings-schemas/${pkgs.gsettings-desktop-schemas.name}"
   ];
   services.gnome.sushi.enable = true;               # Nautilus previewer (org.gnome.NautilusPreviewer)
-  zramSwap.enable = true;
+  # zram swap is activated by zram-swap-late.timer after startup so the
+  # swap setup/activation (~0.25s) is off the sysinit critical path.
+  zramSwap.enable = false;
 
   # wheelpad-go: uinput for the virtual scroll device. imo joins the `input`
   # group (which owns /dev/input/* and /dev/uinput here); `uaccess` can't work

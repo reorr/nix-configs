@@ -20,6 +20,7 @@ webcam, touchpad, TPM, Tailscale and greeter startup.
 | `abb388d` | /home in initrd, early fast-user-sessions + nscd, wpa race fix, plymouth-read-write off sysinit, resolvconf no nscd restart | 1 | 18.000 s | 10.989 s | 1.316 s | 0.980 s | 2.267 s | 2.446 s | 2.023 s |
 | initrd trim | 15-frame 720p Plymouth theme, TGL-only i915 firmware, decompressed initrd modules, subset systemd /bin, trimmed TPM2 initrd libs, zstd -19 | 3 median | 17.513 s | 10.888 s | 1.068 s | 0.935 s | 2.067 s | 2.527 s | 1.928 s |
 | `4fad99e`-next kernel | CF-FV1-only 6.18 LTS config (298 kept module symbols, Btrfs/NVMe/TUN built in, ZSTD modules, no Rust/module BTF, BTF on for systemd BPF LSM) | 3 median | 17.393 s | 10.914 s | 1.068 s | 1.116 s | 1.939 s | 2.362 s | 1.877 s |
+| zram + wrappers | zram swap via OnStartupSec timer (off sysinit), suid-sgid wrappers off sysinit and before greetd | 3 median | 17.156 s | 10.898 s | 1.068 s | 1.045 s | 1.892 s | 2.156 s | 1.574 s |
 
 ## Notes
 
@@ -45,4 +46,9 @@ webcam, touchpad, TPM, Tailscale and greeter startup.
   i2c-hid, ISH/HID sensors, SDHCI, Thunderbolt, TYPEC/UCSI, TLP, Tailscale,
   Docker, greeter/cage/quickshell; fingerprint device still reports
   unsupported firmware as before.
+- zram + wrappers: 3 boots 17.156 s / 17.047 s / 17.199 s (median 17.156 s).
+  Graphical target 1.877 -> 1.574 s; userspace 2.362 -> 2.156 s.
+  zram (7.6 GB zstd swap priority 5) activated by timer after startup and
+  verified with `swapon`/`zramctl`; wrappers created before greetd;
+  no failed units; BTF/BPF LSM attached; KVM verified.
 - Firmware phase is not configurable from software; loaders/signing are fixed.
