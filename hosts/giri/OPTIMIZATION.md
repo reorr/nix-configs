@@ -117,3 +117,29 @@ webcam, touchpad, TPM, Tailscale and greeter startup.
   (network + AMT unreachable, recovered by power-cycle). Do not touch the
   initrd /sys tree this way.
 - Firmware phase is not configurable from software; loaders/signing are fixed.
+
+## Possible further optimizations (not implemented)
+
+- Initrd activation (~270 ms): compile static C helpers to replace the two
+  Perl scripts `update-users-groups.pl` (~70 ms) and `setup-etc.pl` (~45 ms),
+  and/or fold the 4 impermanence `persist-files` helpers into `persist-init`.
+  Estimated saving ~100-150 ms. Risk: must preserve `/etc` symlinks, UID/GID
+  revival, shadow/subuid/subgid and all ownership/modes; failure breaks logins.
+- Kernel rebuild (40 min): try `CONFIG_DEBUG_INFO_REDUCED=y` or smaller BTF
+  while keeping vmlinux BTF (BPF LSM needs it); shrink bzImage/loader+kernel
+  decompression. Estimated ~50-150 ms; must re-verify BPF LSM, KVM, hardware.
+- Initrd size (26 MB compressed; loader ~1.07 s, kernel decompress ~1.04 s):
+  find the minimal Plymouth plugin/font subset that avoids the prior
+  `plymouthd` SEGV, trim unused firmware/modules. Estimated ~50-150 ms;
+  high crash risk if Plymouth loses a required loader/plugin.
+- Journal flush off sysinit (~100 ms): must suppress the upstream
+  `systemd-journal-flush.service` and run a separate unit with a different
+  name (timer on the upstream unit causes the tmpfiles ordering cycle above);
+  verify `/run/opengl-driver`, tmpfiles and persistent journal.
+- Backlight / seatd / logind micro-ordering: backlight save-restore and seatd
+  are still near the 0.9-1.1 s graphical chain; moving either earlier risks
+  brightness flash or seat ordering. Estimated <=50 ms, noisy.
+- Boot-time greeter prewarm: earlier 452 MB mapped-file prewarm gave no UX win
+  and +0.23 s contention; leaving cold cage/quickshell startup alone is safer.
+- Firmware (~11 s) is fixed; loader (~1.07 s) is Secure Boot UKI reading and
+  signing, not removable from software.
