@@ -198,6 +198,18 @@ in
     wantedBy = [ "timers.target" ];
     timerConfig = { OnBootSec = "0s"; Unit = "tlp-pd.service"; };
   };
+  # Start network stack via timers instead of holding multi-user.target.
+  systemd.targets.network.wantedBy = lib.mkForce [ ];
+  systemd.services.NetworkManager.wantedBy = lib.mkForce [ ];
+  systemd.timers.networkmanager-boot = {
+    wantedBy = [ "timers.target" ];
+    timerConfig = { OnBootSec = "0s"; Unit = "NetworkManager.service"; };
+  };
+  systemd.services.wpa_supplicant.wantedBy = lib.mkForce [ ];
+  systemd.timers.wpa-supplicant-boot = {
+    wantedBy = [ "timers.target" ];
+    timerConfig = { OnBootSec = "0s"; Unit = "wpa_supplicant.service"; };
+  };
   # Upstream orders systemd-user-sessions after network.target, delaying greeter
   # by ~0.7s while NetworkManager starts (Omarchy PR #19888). Mask it and run
   # our early copy before network; greetd/plymouth use fast-user-sessions.
