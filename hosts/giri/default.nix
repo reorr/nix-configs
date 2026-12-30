@@ -118,6 +118,21 @@ in
         "-${pkgs.plymouth}/bin/plymouth quit --retain-splash"
       ];
     };
+    # CF-FV1 only: trim unused virtualisation/guest paths and the duplicate
+    # Xe GPU driver while keeping the 6.18 LTS NixOS kernel/patches.
+    kernelPackages = lib.mkForce (pkgs.linuxPackagesFor (pkgs.linuxKernel.kernels.linux_6_18.override {
+      ignoreConfigErrors = true;
+      structuredExtraConfig = {
+        DRM_XE = lib.mkForce lib.kernel.no;
+        KVM = lib.mkForce lib.kernel.no;
+        KVM_INTEL = lib.mkForce lib.kernel.no;
+        KVM_AMD = lib.mkForce lib.kernel.no;
+        HYPERVISOR_GUEST = lib.mkForce lib.kernel.no;
+        X86_SGX = lib.mkForce lib.kernel.no;
+        AMD_MEM_ENCRYPT = lib.mkForce lib.kernel.no;
+        INTEL_TDX_GUEST = lib.mkForce lib.kernel.no;
+      };
+    }));
     consoleLogLevel = 0;  # kernel messages: emergencies only
     kernelParams = [
       "quiet"                          # suppress kernel + systemd console output
