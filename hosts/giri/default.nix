@@ -909,6 +909,8 @@ in
 
   # Passwordless sudo for the `wheel` group (imo is a member).
   security.sudo.wheelNeedsPassword = false;
+  # NixOS 26.11 made the setuid pkexec wrapper opt-in.
+  security.polkit.enablePkexecWrapper = true;
 
   # Airlock assumes Arch layouts: /usr/share/*-sessions. On NixOS sessions live
   # in the displayManager sessionData store dir — link the session dirs into
