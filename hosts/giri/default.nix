@@ -116,11 +116,15 @@ in
       "systemd.show_status=false"       # no boot unit status spam
       "console=tty0"
     ];
-    # Root + TPM + i915 for early KMS/Plymouth splash.
+    # Trim initrd to this CF-FV1: internal NVMe + TPM + i915 (Plymouth) and
+    # basic PS/2/USB input for emergency recovery. btrfs/deps come from the
+    # filesystem module; skip NixOS' generic SATA/MMC/HID defaults.
+    initrd.includeDefaultModules = false;
     initrd.availableKernelModules = [
       "nvme" "nvme_core"                 # internal NVMe root
-      "tpm_crb" "tpm_tis"                 # TPM (pcrphase expects /dev/tpm0)
+      "tpm_tis" "tpm_crb"                 # TPM (pcrphase expects /dev/tpm0)
       "i915"                               # Iris Xe early KMS for Plymouth
+      "i8042" "atkbd" "usbhid" "xhci_pci" "xhci_hcd" "hid_generic"
     ];
   };
 
@@ -274,11 +278,58 @@ in
     After = [ "fast-user-sessions.service" "getty@tty1.service" "plymouth-quit-wait.service" ];
     Conflicts = [ "getty@tty1.service" ];
   };
-  # Don't block multi-user/graphical target on tailscale; start it via timer.
-  systemd.services.tailscaled.wantedBy = lib.mkForce [ ];
+  # Start tailscaled early under a local unit so its package unit's
+  # NetworkManager/network-online ordering doesn't hold up boot.
+  systemd.services.tailscaled = {
+    enable = lib.mkForce false;
+    wantedBy = lib.mkForce [ ];
+  };
+  systemd.services.tailscaled-fast = {
+    description = "Tailscale node agent (early boot)";
+    after = [ "basic.target" "var-lib-tailscale.mount" ];
+    path = [
+      (dirOf config.security.wrapperDir)
+      pkgs.procps
+      pkgs.getent
+      pkgs.kmod
+    ] ++ lib.optional config.networking.resolvconf.enable config.networking.resolvconf.package;
+    serviceConfig = {
+      Type = "notify";
+      ExecStart = "${lib.getExe' config.services.tailscale.package "tailscaled"} --state=/var/lib/tailscale/tailscaled.state --socket=/run/tailscale/tailscaled.sock --port=41641 --tun tailscale0";
+      ExecStopPost = "${lib.getExe' config.services.tailscale.package "tailscaled"} --cleanup";
+      Restart = "on-failure";
+      RuntimeDirectory = "tailscale";
+      RuntimeDirectoryMode = "0755";
+      StateDirectory = "tailscale";
+      StateDirectoryMode = "0700";
+      CacheDirectory = "tailscale";
+      CacheDirectoryMode = "0750";
+    };
+  };
   systemd.timers.tailscaled-boot = {
     wantedBy = [ "timers.target" ];
-    timerConfig = { OnBootSec = "1s"; Unit = "tailscaled.service"; };
+    timerConfig = { OnBootSec = "0s"; Unit = "tailscaled-fast.service"; };
+  };
+  # TLP's package unit waits multi-user + NetworkManager; keep it enabled (TLP
+  # checks that to decide whether to apply settings) but skip it and run init early.
+  systemd.services.tlp.unitConfig.ConditionPathExists = "/nonexistent-tlp-disabled";
+  systemd.services.tlp-fast = {
+    description = "TLP system startup/shutdown (early)";
+    unitConfig.DefaultDependencies = false;
+    after = [ "local-fs.target" "sysinit.target" "systemd-journald.socket" "system.slice" ];
+    before = [ "shutdown.target" ];
+    conflicts = [ "shutdown.target" ];
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+      ExecStart = "${config.services.tlp.package}/sbin/tlp init start";
+      ExecReload = "${config.services.tlp.package}/sbin/tlp start";
+      ExecStop = "${config.services.tlp.package}/sbin/tlp init stop";
+    };
+  };
+  systemd.timers.tlp-boot = {
+    wantedBy = [ "timers.target" ];
+    timerConfig = { OnBootSec = "0s"; Unit = "tlp-fast.service"; };
   };
 
   hardware.graphics.enable = true;
