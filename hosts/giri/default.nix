@@ -550,9 +550,22 @@ in
     conflicts = [ "shutdown.target" ];
   };
   networking.resolvconf.extraConfig = "libc_restart=''";
-  # Plymouth otherwise waits systemd-user-sessions; use the early copy instead.
-  systemd.services.plymouth-quit.after = lib.mkForce [ "rc-local.service" "plymouth-start.service" "fast-user-sessions.service" ];
-  systemd.services.plymouth-quit-wait.after = lib.mkForce [ "rc-local.service" "plymouth-start.service" "fast-user-sessions.service" ];
+  # Plymouth otherwise waits basic.target (dbus-broker etc); hand off as soon
+  # as fast-user-sessions and plymouth-start are ready instead.
+  systemd.services.plymouth-quit = {
+    unitConfig.DefaultDependencies = lib.mkForce false;
+    requires = [ "sysinit.target" "system.slice" ];
+    after = lib.mkForce [ "sysinit.target" "system.slice" "systemd-journald.socket" "local-fs.target" "rc-local.service" "plymouth-start.service" "fast-user-sessions.service" ];
+    before = [ "multi-user.target" "shutdown.target" ];
+    conflicts = [ "shutdown.target" ];
+  };
+  systemd.services.plymouth-quit-wait = {
+    unitConfig.DefaultDependencies = lib.mkForce false;
+    requires = [ "sysinit.target" "system.slice" ];
+    after = lib.mkForce [ "sysinit.target" "system.slice" "systemd-journald.socket" "local-fs.target" "rc-local.service" "plymouth-start.service" "fast-user-sessions.service" ];
+    before = [ "multi-user.target" "shutdown.target" ];
+    conflicts = [ "shutdown.target" ];
+  };
   # rex is a local terminal server; don't hold multi-user on network-online
   # or on its own startup.
   systemd.services.rex = {

@@ -23,6 +23,7 @@ webcam, touchpad, TPM, Tailscale and greeter startup.
 | zram + wrappers | zram swap via OnStartupSec timer (off sysinit), suid-sgid wrappers off sysinit and before greetd | 3 median | 17.156 s | 10.898 s | 1.068 s | 1.045 s | 1.892 s | 2.156 s | 1.574 s |
 | defer background | logrotate-checkconf off multi-user; NM, Tailscale, TLP-pd, rex, HM, logrotate-checkconf timers OnStartupSec=3s | 3 median | 16.281 s | 10.938 s | 1.070 s | 1.043 s | 1.815 s | 1.439 s | 1.327 s |
 | persist-init C helper | single static C helper replaces ~130 bash/coreutils process spawns for impermanence dirs in initrd activation | 3 median | 16.162 s | 10.921 s | 1.069 s | 1.036 s | 1.704 s | 1.417 s | 1.359 s |
+| plymouth early handoff | plymouth-quit/quit-wait drop default After=basic.target and start right after fast-user-sessions, so greetd is no longer gated on dbus-broker | 3 median | 16.089 s | 10.924 s | 1.072 s | 1.042 s | 1.620 s | 1.357 s | 1.239 s |
 
 ## Notes
 
@@ -67,4 +68,17 @@ webcam, touchpad, TPM, Tailscale and greeter startup.
   Verified persistence dirs/ownership/modes on /persist and `/` (incl. greeter
   0755, wallpapers 1777, /root/.cache/nix), machine-id + SSH key persistence,
   no failed units, KVM, networks, greeter.
+- plymouth early handoff: 3 boots 16.090 s / 15.336 s / 16.089 s (median 16.089 s).
+  Software-only median 5.091 s (vs 9.642 s baseline, −47.2%; previous 5.226 s).
+  Graphical target 1.359 -> 1.239 s; userspace finish 1.417 -> 1.357 s.
+  plymouth-quit/quit-wait were still waiting basic.target (~dbus-broker); with
+  DefaultDependencies=false and explicit sysinit/system.slice/local-fs/
+  plymouth-start/fast-user-sessions ordering they finish ~3.62-3.84 s, before
+  basic.target. Verified Plymouth starts/terminates without crash or SEGV, no
+  failed units, BTF/BPF LSM attached, KVM, wired+Wi-Fi, Tailscale, SOF audio,
+  webcam, greeter/cage/quickshell.
+- Failed experiment (not committed): adding an initrd `prebind-sys` service
+  that rbind-mounts initrd /sys onto /sysroot/sys before switch-root hung boot
+  (network + AMT unreachable, recovered by power-cycle). Do not touch the
+  initrd /sys tree this way.
 - Firmware phase is not configurable from software; loaders/signing are fixed.
