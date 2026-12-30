@@ -65,6 +65,15 @@ let
     printf '%s\n' '${hmGeneration}' > /home/imo/.local/state/home-manager/boot-activated
   '';
 
+  # mikuboot ships an unused source.gif (~4MB) alongside the 30 frames its
+  # script actually loads; strip it from the initrd theme copy.
+  mikubootLean = pkgs.runCommand "mikuboot-plymouth-lean" { } ''
+    mkdir -p $out/share/plymouth/themes/mikuboot
+    cp -r ${pkgs.mikuboot}/share/plymouth/themes/mikuboot/. $out/share/plymouth/themes/mikuboot/
+    chmod -R u+w $out/share/plymouth/themes/mikuboot
+    rm -f $out/share/plymouth/themes/mikuboot/source.gif
+  '';
+
   airlock-greeter-seed = pkgs.writeText "airlock-greeter.json" (builtins.toJSON {
     lastUser = "imo";
     settings = {
@@ -98,7 +107,7 @@ in
     plymouth = {
       enable = true;
       theme = "mikuboot";
-      themePackages = [ pkgs.mikuboot ];
+      themePackages = [ mikubootLean ];
     };
     # Confirmed i915 fix (Omarchy #17471): zero the console fb0 while Plymouth
     # still owns DRM, then retain splash so greetd/cage takes over directly.
@@ -125,6 +134,14 @@ in
       "tpm_tis" "tpm_crb"                 # TPM (pcrphase expects /dev/tpm0)
       "i915"                               # Iris Xe early KMS for Plymouth
       "i8042" "atkbd" "usbhid" "xhci_pci" "xhci_hcd" "hid_generic"
+    ];
+    # No LVM/Btrfs userspace tools needed in initrd: mount/rollback use kernel
+    # btrfs + our static rollback helper. Drop btrfs-progs/lvm2 from /bin.
+    initrd.systemd.initrdBin = lib.mkForce [
+      pkgs.coreutils
+      config.boot.initrd.systemd.package
+      pkgs.kmod
+      pkgs.bashInteractive
     ];
   };
 
