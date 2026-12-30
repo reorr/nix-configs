@@ -51,6 +51,20 @@ let
     '';
   };
 
+  # Home Manager activation is pure symlink maintenance; skip it on boots where
+  # the same persistent-home generation was already activated.
+  hmGeneration = config.home-manager.users.imo.home.activationPackage;
+  hmActivationNeeded = pkgs.writeShellScript "hm-activation-needed" ''
+    if [ "$(cat /home/imo/.local/state/home-manager/boot-activated 2>/dev/null)" = "${hmGeneration}" ]; then
+      exit 1
+    fi
+    exit 0
+  '';
+  hmActivationMark = pkgs.writeShellScript "hm-activation-mark" ''
+    mkdir -p /home/imo/.local/state/home-manager
+    printf '%s\n' '${hmGeneration}' > /home/imo/.local/state/home-manager/boot-activated
+  '';
+
   airlock-greeter-seed = pkgs.writeText "airlock-greeter.json" (builtins.toJSON {
     lastUser = "imo";
     settings = {
@@ -215,6 +229,10 @@ in
   systemd.timers.home-manager-boot = {
     wantedBy = [ "timers.target" ];
     timerConfig = { OnBootSec = "0s"; Unit = "home-manager-imo.service"; };
+  };
+  systemd.services.home-manager-imo.serviceConfig = {
+    ExecCondition = hmActivationNeeded;
+    ExecStartPost = hmActivationMark;
   };
   # Upstream orders systemd-user-sessions after network.target, delaying greeter
   # by ~0.7s while NetworkManager starts (Omarchy PR #19888). Mask it and run
