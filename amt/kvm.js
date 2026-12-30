@@ -358,7 +358,7 @@ class Kvm {
     }
   }
   // ---- input ----
-  send(buf) { this.sendRaw(buf); return new Promise(r => setTimeout(r, 80)); }
+  send(buf) { this.sendRaw(buf); return new Promise(r => setTimeout(r, 200)); }
   keyEvent(keysym, down) { return this.send(Buffer.concat([Buffer.from([4, down ? 1 : 0, 0, 0]), be32(keysym)])); }
   async sendKeySym(keysym) { await this.keyEvent(keysym, 1); await this.keyEvent(keysym, 0); }
   async sendCombo(combo) {
@@ -422,6 +422,7 @@ async function main() {
   await k.connect();
   try {
     await k.waitFrame();
+    await new Promise(r => setTimeout(r, 200));
     if (cmd === 'shot') {
       const out = args[0] || `kvm-${Date.now()}.png`;
       writePNG(out, k.fb, k.width, k.height);
@@ -456,8 +457,11 @@ async function main() {
       await new Promise(r => setTimeout(r, secs * 1000));
       console.log(dir, idx, 'frames');
     } else if (cmd === 'type') {
+      // AMT KVM swallows the first key event after connect; send harmless Shift first.
+      await k.keyEvent(0xffe1, 1); await k.keyEvent(0xffe1, 0);
       await k.typeText(args.join(' '));
     } else if (cmd === 'key') {
+      await k.keyEvent(0xffe1, 1); await k.keyEvent(0xffe1, 0);
       await k.sendCombo(args[0]);
     } else if (cmd === 'move') {
       await k.mouse(0, parseInt(args[0]), parseInt(args[1]));
