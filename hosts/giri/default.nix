@@ -177,6 +177,14 @@ in
     initrd.systemd.services.plymouth-start.after = lib.mkAfter [ "systemd-modules-load.service" ];
   };
 
+  # No boot service needs UTMP boot records, ESP random-seed writes, or the
+  # userspace TPM NvPCR anchor cleanup; all sit on sysinit or touch /boot.
+  systemd.suppressedSystemUnits = [
+    "systemd-update-utmp.service"
+    "systemd-boot-random-seed.service"
+    "systemd-tpm2-setup.service"
+  ];
+
   nixpkgs.config.allowUnfree = true;  # google-chrome, claude-code, ...
 
   users.users.root.initialPassword = "root";  # diagnostic: emergency shell access
@@ -300,7 +308,7 @@ in
   systemd.services.fast-user-sessions = {
     description = "Permit User Sessions (before network)";
     wantedBy = [ "multi-user.target" "greetd.service" ];
-    after = [ "remote-fs.target" "nss-user-lookup.target" "home.mount" ];
+    after = [ "systemd-journald.socket" "home.mount" ];
     serviceConfig = {
       Type = "oneshot";
       RemainAfterExit = true;
@@ -379,6 +387,12 @@ in
   systemd.timers.tlp-boot = {
     wantedBy = [ "timers.target" ];
     timerConfig = { OnBootSec = "0s"; Unit = "tlp-fast.service"; };
+  };
+  # /boot is off the boot critical path; mount it shortly after startup so
+  # rebuilds/updates still see the ESP.
+  systemd.timers.boot-mount-late = {
+    wantedBy = [ "timers.target" ];
+    timerConfig = { OnStartupSec = "4s"; Unit = "boot.mount"; };
   };
 
   hardware.graphics.enable = true;

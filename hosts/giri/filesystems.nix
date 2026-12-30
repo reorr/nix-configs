@@ -36,6 +36,8 @@
   fileSystems."/boot" = {
     device = "/dev/nvme0n1p1";
     fsType = "vfat";
-    options = [ "umask=0077" ];
+    # Nothing at boot needs the ESP; mount it via timer after startup instead
+    # of holding local-fs.target on vfat fsck+mount.
+    options = [ "umask=0077" "noauto" ];
   };
 }
