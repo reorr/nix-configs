@@ -172,6 +172,52 @@ EOF
     lib.splitString "\n" (lib.removeSuffix "\n" (builtins.readFile ./kernel-modules.txt))
   );
 
+  # Compile a tiny PID1 LD_PRELOAD shim that skips the slow cold
+  # pstore/efivarfs mounts; the userspace wrapper forks a helper that mounts
+  # them concurrently while systemd initializes.
+  skipEfiMounts = pkgs.stdenv.mkDerivation {
+    pname = "giri-skip-efi-mounts";
+    version = "1";
+    dontUnpack = true;
+    buildPhase = ''$CC -shared -fPIC -O2 -Wall -o skip-efi-mounts.so ${./skip-efi-mounts.c} -ldl'';
+    installPhase = ''install -Dm755 skip-efi-mounts.so $out/lib/skip-efi-mounts.so'';
+  };
+  initWrapperConfig = pkgs.writeText "giri-init-wrapper-config.h" ''
+    #define REAL_INIT "${config.systemd.package}/lib/systemd/systemd"
+    #define SKIP_LIB "${skipEfiMounts}/lib/skip-efi-mounts.so"
+    #define PSTORE_BIN "${config.systemd.package}/lib/systemd/systemd-pstore"
+  '';
+  initWrapper = pkgs.pkgsStatic.stdenv.mkDerivation {
+    pname = "giri-init-wrapper";
+    version = "1";
+    dontUnpack = true;
+    buildInputs = [ skipEfiMounts ];
+    buildPhase = ''$CC -O2 -static -Wall -include ${initWrapperConfig} -o init-wrapper ${./init-wrapper.c}'';
+    installPhase = ''install -Dm755 init-wrapper $out/bin/init-wrapper'';
+  };
+  mountEfiLate = pkgs.pkgsStatic.stdenv.mkDerivation {
+    pname = "giri-mount-efi-late";
+    version = "1";
+    dontUnpack = true;
+    buildPhase = ''$CC -O2 -static -Wall -include ${initWrapperConfig} -o mount-efi-late ${./mount-efi-late.c}'';
+    installPhase = ''install -Dm755 mount-efi-late $out/bin/mount-efi-late'';
+  };
+  # Tree used as /run/current-system/systemd so PID1's compiled-in
+  # SYSTEMD_BINARY_PATH resolves to our wrapper while keeping full systemd
+  # tooling available via symlinks.
+  systemdWrapped = pkgs.stdenvNoCC.mkDerivation {
+    pname = "giri-systemd-init-wrapper-tree";
+    version = "1";
+    dontUnpack = true;
+    buildCommand = ''
+      mkdir -p $out
+      cp -rs ${config.systemd.package}/* $out/
+      chmod -R u+w $out
+      rm -f $out/lib/systemd/systemd
+      cp ${initWrapper}/bin/init-wrapper $out/lib/systemd/systemd
+      chmod 0755 $out/lib/systemd/systemd
+    '';
+  };
   airlock-greeter-seed = pkgs.writeText "airlock-greeter.json" (builtins.toJSON {
     lastUser = "imo";
     settings = {
@@ -230,6 +276,8 @@ in
       "systemd-pcrextend@.service"
     ];
     initrd.systemd.storePaths = [
+      "${config.boot.initrd.systemd.package}/lib/systemd/systemd"
+      "${skipEfiMounts}/lib/skip-efi-mounts.so"
       "${config.boot.initrd.systemd.package}/lib/systemd/systemd-tpm2-setup"
       "${config.boot.initrd.systemd.package}/lib/systemd/system-generators/systemd-tpm2-generator"
       "${config.boot.initrd.systemd.package}/lib/systemd/systemd-pcrextend"
@@ -344,6 +392,9 @@ in
       "rd.systemd.show_status=false"    # no initrd unit status spam
       "systemd.show_status=false"       # no boot unit status spam
       "console=tty0"
+      # Measured UKI is active; efivarfs is mounted after boot so tell systemd
+      # early instead of letting the measured-os condition read efivars.
+      "systemd.tpm2_measured_os=1"
     ];
     # Trim initrd to this CF-FV1: internal NVMe + TPM + i915 (Plymouth) and
     # basic PS/2/USB input for emergency recovery. btrfs/deps come from the
@@ -357,7 +408,7 @@ in
     ];
     # Load i915 before Plymouth starts so Plymouth attaches directly to i915
     # instead of simpledrm (avoids the display handoff / dangling renderer crash).
-    initrd.kernelModules = [ "i915" ];
+    initrd.kernelModules = [ "i915" "efivarfs" ];
     # No LVM/Btrfs userspace tools needed in initrd: mount/rollback use kernel
     # btrfs + our static rollback helper. Drop btrfs-progs/lvm2 from /bin.
     initrd.services.lvm.enable = false;
@@ -393,6 +444,10 @@ in
         RemainAfterExit = true;
         ExecStart = "/bin/sh -c 'mkdir -p /sysroot/var/lib/nixos /sysroot/var/log && mount --bind /sysroot/persist/var/lib/nixos /sysroot/var/lib/nixos && mount --bind /sysroot/persist/var/log /sysroot/var/log'";
       };
+    };
+    # Same PID1 wrapper in the initrd: skip pstore/efivarfs there too.
+    initrd.systemd.contents."/init" = lib.mkForce {
+      source = "${initWrapper}/bin/init-wrapper";
     };
     initrd.systemd.services.plymouth-start.after = lib.mkAfter [ "systemd-modules-load.service" ];
   };
@@ -608,6 +663,18 @@ in
   systemd.timers.docker-boot = {
     wantedBy = [ "timers.target" ];
     timerConfig = { OnStartupSec = "3s"; AccuracySec = "100ms"; Unit = "docker.socket"; };
+  };
+  # PID1 skips the slow cold pstore/efivarfs mounts; mount them after boot.
+  systemd.services.mount-efi-late = {
+    description = "Mount pstore and efivarfs after boot";
+    serviceConfig = {
+      Type = "oneshot";
+      ExecStart = "${mountEfiLate}/bin/mount-efi-late";
+    };
+  };
+  systemd.timers.mount-efi-late = {
+    wantedBy = [ "timers.target" ];
+    timerConfig = { OnStartupSec = "2s"; AccuracySec = "100ms"; Unit = "mount-efi-late.service"; };
   };
   # Logrotate config check is background work; don't hold multi-user on it.
   systemd.services.logrotate-checkconf.wantedBy = lib.mkForce [ ];
@@ -848,6 +915,11 @@ in
   # /usr/share for the greeter. (The user is a normal declarative user now, so
   # no userdb patch is needed.)
   nixpkgs.overlays = [ helixOverlay (import ./overlay.nix { inherit lib wheelpad-go-src; }) ];
+  # PID1 execs /run/current-system/systemd/lib/systemd/systemd.
+  system.systemBuilderCommands = ''
+    rm -f $out/systemd
+    ln -s ${systemdWrapped} $out/systemd
+  '';
   systemd.tmpfiles.rules = [
     "d /usr/share 0755 root root -"
     "w /sys/bus/i2c/devices/i2c-SYNA0103:00/power/wakeup - - - - disabled"

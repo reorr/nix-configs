@@ -25,6 +25,7 @@ webcam, touchpad, TPM, Tailscale and greeter startup.
 | persist-init C helper | single static C helper replaces ~130 bash/coreutils process spawns for impermanence dirs in initrd activation | 3 median | 16.162 s | 10.921 s | 1.069 s | 1.036 s | 1.704 s | 1.417 s | 1.359 s |
 | plymouth early handoff | plymouth-quit/quit-wait drop default After=basic.target and start right after fast-user-sessions, so greetd is no longer gated on dbus-broker | 3 median | 16.089 s | 10.924 s | 1.072 s | 1.042 s | 1.620 s | 1.357 s | 1.239 s |
 | seatd + deferred docker/NM-dispatcher | seatd off basic.target; docker.socket and NetworkManager-dispatcher moved to 3s timers (NM itself already 3s) | 3 median | 16.052 s | 10.930 s | 1.073 s | 1.044 s | 1.657 s | 1.303 s | 1.188 s |
+| init mount wrapper | LD_PRELOAD shim skips PID1 cold pstore/efivarfs mounts in initrd+userspace; 2s timer mounts them after boot | 3 median | 15.693 s | 11.006 s | 1.073 s | 1.041 s | 1.463 s | 1.100 s | 0.958 s |
 
 ## Notes
 
@@ -88,6 +89,22 @@ webcam, touchpad, TPM, Tailscale and greeter startup.
   timer. Verified: `/run/opengl-driver` exists, cage + quickshell running, no
   failed units, BPF LSM attached, KVM, TPM, wired+Wi-Fi, Tailscale, SOF audio,
   webcam, Docker 29.10.2, zram/TLP active.
+- init mount wrapper: 3 boots 15.698 s / 15.693 s / 15.653 s (median 15.693 s).
+  Software-only median 4.677 s (vs 9.642 s baseline, −51.5%; previous 5.077 s,
+  −0.400 s). Userspace 1.303 -> 1.100 s, graphical 1.188 -> 0.958 s,
+  initrd 1.657 -> 1.463 s.
+  `init-wrapper.c` is a static `/init` wrapper setting `LD_PRELOAD=skip-efi-mounts.so`
+  on PID1 (both initrd and userspace via `/run/current-system/systemd` tree).
+  `mount-efi-late.service` (OnStartupSec=2s) then mounts pstore+efivarfs, locks
+  `LoaderSystemToken` to 0600, and runs `systemd-pstore` if records exist.
+  `systemd.tpm2_measured_os=1` preserves measured-OS TPM SRK/PCR setup while
+  efivarfs is unavailable early; verified `bootctl status`: Secure Boot enabled,
+  Measured UKI yes, Measured OS yes; `/sys/fs/pstore` + efivarfs mounted, token
+  600, no failed units, `/run/opengl-driver` + cage/quickshell, KVM, TPM, SOF
+  audio, webcam, wired+Wi-Fi, Tailscale, Docker 29.10.2, TLP/zram active.
+- Failed experiment (not committed): overriding initrd `/init` with a wrapper
+  requires explicitly listing the real systemd binary and preload .so in
+  `boot.initrd.systemd.storePaths` (otherwise PID1 exec fails 127 and panics).
 - Failed experiment (not committed): deferring `systemd-journal-flush.service`
   to an OnStartupSec timer creates an ordering cycle with
   `systemd-tmpfiles-setup.service` (journal-flush has Before=tmpfiles and the
