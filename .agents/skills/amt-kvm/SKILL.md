@@ -39,6 +39,30 @@ Key names: `enter`, `tab`, `esc`, `backspace`, `delete`, `insert`, `home`, `end`
 
 Current giri greeter: password field center around `(1080, 794)`.
 
+## Login from Airlock greeter
+
+Airlock hides the login card behind a wallpaper/clock after idle. Flow:
+
+1. `amt-kvm shot /tmp/s.png` — if only wallpaper/clock is visible, reveal the card with
+   `amt-kvm key shift` (Shift alone types nothing).
+2. Read desktop login password from `~/.config/amt/giri.env` (`GIRI_PASS`). Never print
+   or commit it. If missing, ask the user.
+3. `amt-kvm type "$GIRI_PASS"` then `amt-kvm key enter`, wait ~2s, screenshot.
+4. Success: Niri desktop (first login shows "Important Hotkeys" overlay; close with
+   `amt-kvm key esc`).
+5. Wrong password shows `Incorrect password. Please try again.` and clears the field;
+   retry once, don't spam.
+
+`type`/`key` auto-send a harmless Shift warmup first: AMT KVM swallows the first key
+of a fresh session, and 200ms pacing avoids dropped keys. Do not add a dummy char.
+
+Logout via SSH (returns to greeter):
+
+```sh
+loginctl list-sessions --no-legend | awk '$3=="imo" && $4=="seat0" {print $1}'
+sudo loginctl terminate-session <id>
+```
+
 ## Gotchas
 
 - AMT allows **one KVM viewer**. Close MeshCommander remote desktop before using the tool.
