@@ -135,14 +135,46 @@ in
       "i915"                               # Iris Xe early KMS for Plymouth
       "i8042" "atkbd" "usbhid" "xhci_pci" "xhci_hcd" "hid_generic"
     ];
+    # Load i915 before Plymouth starts so Plymouth attaches directly to i915
+    # instead of simpledrm (avoids the display handoff / dangling renderer crash).
+    initrd.kernelModules = [ "i915" ];
     # No LVM/Btrfs userspace tools needed in initrd: mount/rollback use kernel
     # btrfs + our static rollback helper. Drop btrfs-progs/lvm2 from /bin.
+    initrd.services.lvm.enable = false;
+    # Avoid systemd's 5-events/1s mount-monitor rate limit stalling boot mounts.
+    initrd.systemd.managerEnvironment.SYSTEMD_DEFAULT_MOUNT_RATE_LIMIT_BURST = "1000";
     initrd.systemd.initrdBin = lib.mkForce [
       pkgs.coreutils
       config.boot.initrd.systemd.package
       pkgs.kmod
       pkgs.bashInteractive
     ];
+    # The two impermanence bind mounts share one oneshot instead of separate
+    # .mount units queued after the sysroot subvolumes.
+    initrd.systemd.mounts = lib.mkForce [
+      {
+        where = "/sysroot/run";
+        what = "/run";
+        options = "rbind";
+        unitConfig.DefaultDependencies = false;
+        requiredBy = [ "initrd-fs.target" ];
+        before = [ "initrd-fs.target" ];
+      }
+    ];
+    initrd.systemd.services.persist-bind-mounts = {
+      description = "Bind persistent /var/log and /var/lib/nixos into sysroot";
+      wantedBy = [ "initrd.target" ];
+      before = [ "initrd-nixos-activation.service" ];
+      after = [ "sysroot-persist.mount" ];
+      requires = [ "sysroot-persist.mount" ];
+      unitConfig.DefaultDependencies = false;
+      serviceConfig = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+        ExecStart = "/bin/sh -c 'mkdir -p /sysroot/var/lib/nixos /sysroot/var/log && mount --bind /sysroot/persist/var/lib/nixos /sysroot/var/lib/nixos && mount --bind /sysroot/persist/var/log /sysroot/var/log'";
+      };
+    };
+    initrd.systemd.services.plymouth-start.after = lib.mkAfter [ "systemd-modules-load.service" ];
   };
 
   nixpkgs.config.allowUnfree = true;  # google-chrome, claude-code, ...
