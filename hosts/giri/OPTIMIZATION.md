@@ -143,3 +143,8 @@ webcam, touchpad, TPM, Tailscale and greeter startup.
   and +0.23 s contention; leaving cold cage/quickshell startup alone is safer.
 - Firmware (~11 s) is fixed; loader (~1.07 s) is Secure Boot UKI reading and
   signing, not removable from software.
+- AMT is intentionally kept enabled while software optimization continues (AMT
+  KVM/WS-Man is the remote recovery path for boot loops/panics). Once software
+  options are exhausted, test disabling Intel AMT/ME in firmware to measure
+  the firmware-phase boot-time change (this would be a firmware setting, not a
+  software-only change; compare firmware medians across several boots).
