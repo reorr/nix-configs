@@ -24,6 +24,7 @@ webcam, touchpad, TPM, Tailscale and greeter startup.
 | defer background | logrotate-checkconf off multi-user; NM, Tailscale, TLP-pd, rex, HM, logrotate-checkconf timers OnStartupSec=3s | 3 median | 16.281 s | 10.938 s | 1.070 s | 1.043 s | 1.815 s | 1.439 s | 1.327 s |
 | persist-init C helper | single static C helper replaces ~130 bash/coreutils process spawns for impermanence dirs in initrd activation | 3 median | 16.162 s | 10.921 s | 1.069 s | 1.036 s | 1.704 s | 1.417 s | 1.359 s |
 | plymouth early handoff | plymouth-quit/quit-wait drop default After=basic.target and start right after fast-user-sessions, so greetd is no longer gated on dbus-broker | 3 median | 16.089 s | 10.924 s | 1.072 s | 1.042 s | 1.620 s | 1.357 s | 1.239 s |
+| seatd + deferred docker/NM-dispatcher | seatd off basic.target; docker.socket and NetworkManager-dispatcher moved to 3s timers (NM itself already 3s) | 3 median | 16.052 s | 10.930 s | 1.073 s | 1.044 s | 1.657 s | 1.303 s | 1.188 s |
 
 ## Notes
 
@@ -77,6 +78,23 @@ webcam, touchpad, TPM, Tailscale and greeter startup.
   basic.target. Verified Plymouth starts/terminates without crash or SEGV, no
   failed units, BTF/BPF LSM attached, KVM, wired+Wi-Fi, Tailscale, SOF audio,
   webcam, greeter/cage/quickshell.
+- seatd + deferred docker/NM-dispatcher: 3 boots 16.052 s / 15.998 s / 16.098 s
+  (median 16.052 s). Software-only median 5.077 s (vs 9.642 s baseline,
+  −47.3%); userspace 1.357 -> 1.303 s, graphical 1.359 -> 1.188 s.
+  `seatd.service` was after basic.target; it now starts after sysinit in
+  parallel. `docker.socket` (sporadic 250 ms NSS lookup spike) and
+  `NetworkManager-dispatcher.service` (~100-350 ms cold start) are no longer
+  in basic/multi-user and start from the 3s timers; NM is already on a 3s
+  timer. Verified: `/run/opengl-driver` exists, cage + quickshell running, no
+  failed units, BPF LSM attached, KVM, TPM, wired+Wi-Fi, Tailscale, SOF audio,
+  webcam, Docker 29.10.2, zram/TLP active.
+- Failed experiment (not committed): deferring `systemd-journal-flush.service`
+  to an OnStartupSec timer creates an ordering cycle with
+  `systemd-tmpfiles-setup.service` (journal-flush has Before=tmpfiles and the
+  timer pulls via sysinit), so systemd deletes the tmpfiles job and
+  `/run/opengl-driver` is missing, making cage fail EGL and greetd hit its
+  start limit. Do not defer journal-flush with a timer; verify
+  `/run/opengl-driver` and cage/quickshell after boot changes.
 - Failed experiment (not committed): adding an initrd `prebind-sys` service
   that rbind-mounts initrd /sys onto /sysroot/sys before switch-root hung boot
   (network + AMT unreachable, recovered by power-cycle). Do not touch the

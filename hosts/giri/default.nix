@@ -585,6 +585,30 @@ in
   # Wrappers are needed for later auth, not for sysinit; let sysinit pass and
   # order them before greetd instead.
   systemd.services.suid-sgid-wrappers.unitConfig.Before = lib.mkForce [ ];
+  # seatd is not needed for boot (the greeter uses the logind libseat
+  # backend); start it after sysinit in parallel with basic instead of after
+  # basic.target.
+  systemd.services.seatd = {
+    unitConfig.DefaultDependencies = lib.mkForce false;
+    requires = [ "sysinit.target" "system.slice" ];
+    after = [ "sysinit.target" "system.slice" "systemd-journald.socket" "local-fs.target" ];
+    before = [ "shutdown.target" "multi-user.target" "graphical.target" ];
+    conflicts = [ "shutdown.target" ];
+  };
+  # NM's dispatcher is only useful once NetworkManager (also on a 3s timer)
+  # runs; starting it during basic/multi-user adds a ~100-350ms cold start gate.
+  systemd.services."NetworkManager-dispatcher".wantedBy = lib.mkForce [ ];
+  systemd.timers.networkmanager-dispatcher-boot = {
+    wantedBy = [ "timers.target" ];
+    timerConfig = { OnStartupSec = "3s"; AccuracySec = "100ms"; Unit = "NetworkManager-dispatcher.service"; };
+  };
+  # Docker socket activation is not needed until after login; the socket unit
+  # can spike 250ms on cold NSS group lookup, so start it from the 3s timers.
+  systemd.sockets.docker.wantedBy = lib.mkForce [ ];
+  systemd.timers.docker-boot = {
+    wantedBy = [ "timers.target" ];
+    timerConfig = { OnStartupSec = "3s"; AccuracySec = "100ms"; Unit = "docker.socket"; };
+  };
   # Logrotate config check is background work; don't hold multi-user on it.
   systemd.services.logrotate-checkconf.wantedBy = lib.mkForce [ ];
   systemd.timers.logrotate-checkconf-boot = {
