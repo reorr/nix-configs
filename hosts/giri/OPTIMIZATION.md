@@ -19,6 +19,7 @@ webcam, touchpad, TPM, Tailscale and greeter startup.
 | `8d9dc8d` | custom LTS + KVM/KVM_INTEL modules | 3 median | 18.051 s | 10.87 s | 1.320 s | 0.977 s | 2.365 s | 2.646 s | 2.163 s |
 | `abb388d` | /home in initrd, early fast-user-sessions + nscd, wpa race fix, plymouth-read-write off sysinit, resolvconf no nscd restart | 1 | 18.000 s | 10.989 s | 1.316 s | 0.980 s | 2.267 s | 2.446 s | 2.023 s |
 | initrd trim | 15-frame 720p Plymouth theme, TGL-only i915 firmware, decompressed initrd modules, subset systemd /bin, trimmed TPM2 initrd libs, zstd -19 | 3 median | 17.513 s | 10.888 s | 1.068 s | 0.935 s | 2.067 s | 2.527 s | 1.928 s |
+| `4fad99e`-next kernel | CF-FV1-only 6.18 LTS config (298 kept module symbols, Btrfs/NVMe/TUN built in, ZSTD modules, no Rust/module BTF, BTF on for systemd BPF LSM) | 3 median | 17.393 s | 10.914 s | 1.068 s | 1.116 s | 1.939 s | 2.362 s | 1.877 s |
 
 ## Notes
 
@@ -31,4 +32,17 @@ webcam, touchpad, TPM, Tailscale and greeter startup.
   Verified: Secure Boot/measured UKI, early TPM SRK setup, no failed units,
   no Plymouth crash, /dev/kvm, /home in initrd, Wi-Fi, Bluetooth, webcam,
   SOF audio card, Tailscale, Docker, greeter/cage/quickshell running.
+- CF-FV1 kernel trim: 3 boots 17.393 s / 17.373 s / 17.595 s (median 17.393 s).
+  Software-only median 6.485 s vs 6.597 s previous. Config 9679 -> ~3091
+  enabled symbols, 290 -> 460 modules (after common-config defaults), bzImage
+  13.8 -> 15.4 MB (BTF included), initrd 27 -> 25 MB before BTF rebuild.
+  Note: an intermediate no-BTF build booted ~17.05 s but failed
+  `bpf-restrict-fs: Failed to load BPF object`; BTF was restored (vmlinux BTF,
+  module BTF off) so systemd's BPF LSM attaches (`LSM BPF program attached`).
+  Verified: Secure Boot/measured UKI, early TPM SRK, no failed units, no
+  Plymouth crash, `/dev/kvm` + kvm/kvm_intel, NVMe root + `/home`, e1000e,
+  iwlwifi + Wi-Fi, Bluetooth intel firmware, SOF audio card, webcam, touchpad/
+  i2c-hid, ISH/HID sensors, SDHCI, Thunderbolt, TYPEC/UCSI, TLP, Tailscale,
+  Docker, greeter/cage/quickshell; fingerprint device still reports
+  unsupported firmware as before.
 - Firmware phase is not configurable from software; loaders/signing are fixed.

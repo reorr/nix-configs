@@ -66,8 +66,9 @@ let
   '';
 
   # mikuboot's 30 1080p RGBA frames cost ~5.2MB and ~250MB of decoded pixels.
-  # Keep the same animation cycle with 15 720p indexed frames; no Image.Text
-  # (no LUKS/password prompt in initrd).
+  # Keep the same animation cycle with 15 720p indexed frames; drop Image.Text
+  # (no LUKS/password prompt in initrd) so Plymouth does not pull the entire
+  # pango/cairo/glib/font stack into the initrd.
   mikubootLean = pkgs.runCommand "mikuboot-plymouth-lean" {
     nativeBuildInputs = [ pkgs.imagemagick ];
   } ''
@@ -167,6 +168,10 @@ EOF
     depmod -b $out -a ${config.boot.kernelPackages.kernel.modDirVersion}
   '';
 
+  kernelModulesList = lib.filter (n: n != "") (
+    lib.splitString "\n" (lib.removeSuffix "\n" (builtins.readFile ./kernel-modules.txt))
+  );
+
   airlock-greeter-seed = pkgs.writeText "airlock-greeter.json" (builtins.toJSON {
     lastUser = "imo";
     settings = {
@@ -235,20 +240,103 @@ in
       "${pkgs.tpm2-tss}/lib/libtss2-tcti-device.so.0"
       "${pkgs.tpm2-tss}/lib/libtss2-tctildr.so.0"
     ];
-    # CF-FV1 only: keep Intel KVM host support (QEMU/Incus VMs), drop unused
-    # guest paths and the duplicate Xe GPU driver on the 6.18 LTS kernel.
+    # CF-FV1 only 6.18 LTS kernel: keep just this machine's drivers (list in
+    # kernel-modules.txt, derived with localmodconfig from the running config)
+    # plus KVM host support, and build NVMe/Btrfs/TUN in so the initrd has no
+    # module-loading stall before rollback. ZSTD module compression replaces
+    # XZ for much faster module loads; no module BTF/Rust keeps the build small.
     kernelPackages = lib.mkForce (pkgs.linuxPackagesFor (pkgs.linuxKernel.kernels.linux_6_18.override {
+      autoModules = false;
       ignoreConfigErrors = true;
       structuredExtraConfig = {
-        DRM_XE = lib.mkForce lib.kernel.no;
-        KVM = lib.mkForce lib.kernel.module;
-        KVM_INTEL = lib.mkForce lib.kernel.module;
+        # Built in: needed before rollback/switch-root or early networking.
+        BTRFS_FS = lib.mkForce lib.kernel.yes;
+        BLK_DEV_NVME = lib.mkForce lib.kernel.yes;
+        TUN = lib.mkForce lib.kernel.yes;
+        TCG_TPM = lib.mkForce lib.kernel.yes;
+        TCG_TIS = lib.mkForce lib.kernel.yes;
+        TCG_CRB = lib.mkForce lib.kernel.yes;
+        ZSTD_DECOMPRESS = lib.mkForce lib.kernel.yes;
+
+        # Keep vmlinux BTF (systemd bpf-restrict-fs needs it) but no module
+        # BTF and no Rust/debug extras; hibernation unused (no disk swap).
+        RUST = lib.mkForce lib.kernel.no;
+        DEBUG_INFO = lib.mkForce lib.kernel.yes;
+        DEBUG_INFO_DWARF_TOOLCHAIN_DEFAULT = lib.mkForce lib.kernel.yes;
+        DEBUG_INFO_BTF = lib.mkForce lib.kernel.yes;
+        DEBUG_INFO_BTF_MODULES = lib.mkForce lib.kernel.no;
+        HIBERNATION = lib.mkForce lib.kernel.no;
+
+        # Faster module loading (in-kernel zstd).
+        MODULE_COMPRESS_XZ = lib.mkForce lib.kernel.no;
+        MODULE_COMPRESS_ZSTD = lib.mkForce lib.kernel.yes;
+
+        # Disable guest/virtualisation and unused common-config modules.
         KVM_AMD = lib.mkForce lib.kernel.no;
         HYPERVISOR_GUEST = lib.mkForce lib.kernel.no;
         X86_SGX = lib.mkForce lib.kernel.no;
         AMD_MEM_ENCRYPT = lib.mkForce lib.kernel.no;
         INTEL_TDX_GUEST = lib.mkForce lib.kernel.no;
-      };
+        DRM_XE = lib.mkForce lib.kernel.no;
+        DRM_I915_GVT_KVMGT = lib.mkForce lib.kernel.no;
+        NETCONSOLE = lib.mkForce lib.kernel.no;
+        NET_CLS_BPF = lib.mkForce lib.kernel.no;
+        NET_ACT_BPF = lib.mkForce lib.kernel.no;
+        L2TP_IP = lib.mkForce lib.kernel.no;
+        L2TP_ETH = lib.mkForce lib.kernel.no;
+        BONDING = lib.mkForce lib.kernel.no;
+        TLS = lib.mkForce lib.kernel.no;
+        INFINIBAND = lib.mkForce lib.kernel.no;
+        INFINIBAND_IPOIB = lib.mkForce lib.kernel.no;
+        RTW88 = lib.mkForce lib.kernel.no;
+        RTW88_8822BE = lib.mkForce lib.kernel.no;
+        RTW88_8822CE = lib.mkForce lib.kernel.no;
+        SND_SOC_SOF_ACPI = lib.mkForce lib.kernel.no;
+        SND_SOC_SOF_APOLLOLAKE = lib.mkForce lib.kernel.no;
+        SND_SOC_SOF_CANNONLAKE = lib.mkForce lib.kernel.no;
+        SND_SOC_SOF_COFFEELAKE = lib.mkForce lib.kernel.no;
+        SND_SOC_SOF_COMETLAKE = lib.mkForce lib.kernel.no;
+        SND_SOC_SOF_ELKHARTLAKE = lib.mkForce lib.kernel.no;
+        SND_SOC_SOF_GEMINILAKE = lib.mkForce lib.kernel.no;
+        SND_SOC_SOF_ICELAKE = lib.mkForce lib.kernel.no;
+        SND_SOC_SOF_JASPERLAKE = lib.mkForce lib.kernel.no;
+        SND_SOC_SOF_MERRIFIELD = lib.mkForce lib.kernel.no;
+        F2FS_FS = lib.mkForce lib.kernel.no;
+        SEV_GUEST = lib.mkForce lib.kernel.no;
+        NVME_TARGET = lib.mkForce lib.kernel.no;
+        CUSE = lib.mkForce lib.kernel.no;
+        BT_HCIUART = lib.mkForce lib.kernel.no;
+        BT_QCA = lib.mkForce lib.kernel.no;
+        IOSCHED_BFQ = lib.mkForce lib.kernel.no;
+        NFT_REJECT_NETDEV = lib.mkForce lib.kernel.no;
+        CROS_EC = lib.mkForce lib.kernel.no;
+        CROS_EC_I2C = lib.mkForce lib.kernel.no;
+        CROS_EC_SPI = lib.mkForce lib.kernel.no;
+        CROS_EC_LPC = lib.mkForce lib.kernel.no;
+        CROS_EC_ISHTP = lib.mkForce lib.kernel.no;
+        CROS_KBD_LED_BACKLIGHT = lib.mkForce lib.kernel.no;
+        CHROMEOS_LAPTOP = lib.mkForce lib.kernel.no;
+        CHROMEOS_PSTORE = lib.mkForce lib.kernel.no;
+        CHROMEOS_TBMC = lib.mkForce lib.kernel.no;
+        X86_PLATFORM_DRIVERS_DELL = lib.mkForce lib.kernel.no;
+        X86_PLATFORM_DRIVERS_HP = lib.mkForce lib.kernel.no;
+        DRM_GMA500 = lib.mkForce lib.kernel.no;
+        EEEPC_LAPTOP = lib.mkForce lib.kernel.no;
+        MEDIA_DIGITAL_TV_SUPPORT = lib.mkForce lib.kernel.no;
+        MEDIA_ANALOG_TV_SUPPORT = lib.mkForce lib.kernel.no;
+        MEDIA_RADIO_SUPPORT = lib.mkForce lib.kernel.no;
+        MEDIA_SDR_SUPPORT = lib.mkForce lib.kernel.no;
+        MEDIA_PLATFORM_SUPPORT = lib.mkForce lib.kernel.no;
+        MEDIA_PCI_SUPPORT = lib.mkForce lib.kernel.no;
+        MEDIA_TEST_SUPPORT = lib.mkForce lib.kernel.no;
+        MEDIA_CEC_SUPPORT = lib.mkForce lib.kernel.no;
+        MEDIA_SUBDRV_AUTOSELECT = lib.mkForce lib.kernel.no;
+        MEDIA_SUPPORT_FILTER = lib.mkForce lib.kernel.yes;
+        VIDEO_CAMERA_SENSOR = lib.mkForce lib.kernel.no;
+        VIDEO_CAMERA_LENS = lib.mkForce lib.kernel.no;
+        RC_CORE = lib.mkForce lib.kernel.no;
+        DVB_CORE = lib.mkForce lib.kernel.no;
+      } // lib.genAttrs kernelModulesList (_: lib.mkForce lib.kernel.module);
     }));
     consoleLogLevel = 0;  # kernel messages: emergencies only
     kernelParams = [
