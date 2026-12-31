@@ -51,6 +51,16 @@ let
     '';
   };
 
+  # Airlock's infinite "press enter" opacity animation redraws the full-screen
+  # blurred wallpaper at display refresh rate, keeping the GPU/display out of
+  # PSR deep sleep (~9 W at greeter instead of ~3 W).
+  airlock-slim = pkgs.airlock.overrideAttrs (old: {
+    postPatch = (old.postPatch or "") + ''
+      substituteInPlace modules/GreeterSurface.qml \
+        --replace-fail "SequentialAnimation on opacity {" "SequentialAnimation on opacity { running: false;"
+    '';
+  });
+
   # Home Manager activation is pure symlink maintenance; skip it on boots where
   # the same persistent-home generation was already activated.
   hmGeneration = config.home-manager.users.imo.home.activationPackage;
@@ -220,16 +230,19 @@ EOF
   };
   airlock-greeter-seed = pkgs.writeText "airlock-greeter.json" (builtins.toJSON {
     lastUser = "imo";
+    lavaLampEnabled = false;
     settings = {
       schemeName = "dynamic";
       schemeFlavour = "default";
       schemeMode = "dark";
+      lavaLampEnabled = false;
     };
     userSessions.imo = "niri";
     userSettings.imo = {
       schemeName = "dynamic";
       schemeFlavour = "default";
       schemeMode = "dark";
+      lavaLampEnabled = false;
     };
   });
 in
@@ -844,7 +857,7 @@ in
       # console text flash before the greeter draws.
       command = lib.mkForce
         "${lib.escapeShellArgs ([
-          (lib.getExe pkgs.cage) "-s" "--" (lib.getExe pkgs.airlock)
+          (lib.getExe pkgs.cage) "-s" "--" (lib.getExe airlock-slim)
         ] ++ config.services.displayManager.airlock.extraArgs)} >/dev/null 2>&1";
     };
   };
@@ -852,6 +865,7 @@ in
   systemd.services.greetd.path = [ pkgs.wlr-randr ];
   services.displayManager.airlock = {
     enable = true;
+    package = airlock-slim;
     extraArgs = [ "--output" "eDP-1" "--scale" "1.25" ];
   };
   # Fresh greeter cache starts on Dynamic (Mandara's synced palette); later
