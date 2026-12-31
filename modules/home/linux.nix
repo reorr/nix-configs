@@ -3,6 +3,7 @@
 let
   airlockSchemeTemplate = ./airlock-scheme.json.j2;
   airlockSchemeSync = "/run/current-system/sw/bin/airlock-mandara-sync";
+  tailremote = pkgs.callPackage ../../hosts/giri/tailremote.nix { };
 in
 {
   imports = [ ./common.nix ];
@@ -16,6 +17,7 @@ in
     binutils        # readelf/elfedit (gcc in common.nix collides with it on darwin)
     incus           # Linux-only in nixpkgs (darwin keeps the brew client)
     wheelpad-go     # Let's Note circular-touchpad scroll daemon
+    tailremote      # remote desktop host over Tailscale / LAN
     # Wayland desktop utilities
     wl-clipboard    # wl-copy / wl-paste
     playerctl
@@ -201,6 +203,25 @@ in
   systemd.user.services.mandara = {
     Unit.After = [ "niri.service" ];
     Unit.PartOf = [ "niri.service" ];
+  };
+
+  systemd.user.services.tailremote-host = {
+    Unit = {
+      Description = "TailRemote Host";
+      Documentation = "https://github.com/LewisOrton/tailremote";
+      After = [ "graphical-session.target" "pipewire.service" "wireplumber.service" ];
+      PartOf = [ "graphical-session.target" ];
+      StartLimitIntervalSec = 60;
+      StartLimitBurst = 10;
+    };
+    Service = {
+      Type = "simple";
+      ExecStart = "${tailremote}/bin/tailremote up --web-dir ${tailremote}/share/tailremote/web";
+      Restart = "on-failure";
+      RestartSec = 3;
+      TimeoutStopSec = 5;
+    };
+    Install.WantedBy = [ "graphical-session.target" ];
   };
 
   # wheelpad-go: circular-touchpad scroll daemon (systemd user service)
