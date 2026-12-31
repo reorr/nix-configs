@@ -915,8 +915,9 @@ in
       SOUND_POWER_SAVE_ON_AC = 0;
       SOUND_POWER_SAVE_ON_BAT = 1;
       PCIE_ASPM_ON_AC = "default";
-      PCIE_ASPM_ON_BAT = "powersave";
-      PCIE_ASPM_ON_SAV = "powersave";
+      # L1.1/L1.2 on the NVMe/PCIe links is required for package C10/S0ix.
+      PCIE_ASPM_ON_BAT = "powersupersave";
+      PCIE_ASPM_ON_SAV = "powersupersave";
       NMI_WATCHDOG = 0;
     };
   };
