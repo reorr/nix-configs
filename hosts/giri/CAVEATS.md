@@ -66,6 +66,28 @@ Notes on the current design: **systemd-homed encrypted home + ephemeral root
   logged out), or full-disk LUKS (`cryptsetup resize` works but dual-boot gets
   harder).
 
+## Battery degradation & charging (CF-VZSU1Q, 55.27 Wh design)
+
+Measured 2026-12-31 / 2027-01-01:
+
+- 2026-12-31: `386` cycles, `53.71 Wh` full → **97.2%** health.
+- 2027-01-01 after a deep discharge: `387` cycles, `51.35 Wh` full → **92.9%** health.
+- Sudden gauge jump during discharge: UPower logged `21%` at 09:12:02 →
+  `9%` at 09:13:13 (12% in 71 s) while recording 6–7 W (~0.3 Wh, ~0.6%).
+  That would need ~300 W; it was a fuel-gauge recalibration/voltage sag, not
+  real consumption. `energy_full` also dropped 54.05 → 51.35 Wh then.
+- Charging: ~54 W at low SoC, tapering to **~3.8 W at 91%**; 80→100% is slow
+  CV/absorption phase. TLP reports generic Panasonic battery care with **no
+  charge thresholds available**.
+- Awake greeter idle: fixed from ~9 W to **~2.3–3.4 W** by removing Airlock's
+  infinite pulsing opacity animation + Lava Lamp full-screen blur redraw.
+- S2idle sleep drain is still ~**2.3 W** (~36% / 19.5 Wh over 8h19m on
+  2027-01-01): S0ix is never entered (`SLP_S0=0`, `last_hw_sleep=0`, no PC10
+  during suspend) despite AMT/manageability off, e1000e WoL g + cable
+  unplugged, L1.2 ASPM, PSR off, greeter stopped, and i915 display disabled.
+  Sleep stays in PC2/PC3/PC8. Remaining suspect: platform/firmware S0ix quirk
+  (no S0ix BIOS switch found).
+
 ## Impermanence caveats
 
 - **Anything not in the persistence list is silently lost on reboot** — the
