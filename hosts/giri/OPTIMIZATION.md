@@ -143,8 +143,13 @@ webcam, touchpad, TPM, Tailscale and greeter startup.
   and +0.23 s contention; leaving cold cage/quickshell startup alone is safer.
 - Firmware (~11 s) is fixed; loader (~1.07 s) is Secure Boot UKI reading and
   signing, not removable from software.
-- AMT is intentionally kept enabled while software optimization continues (AMT
-  KVM/WS-Man is the remote recovery path for boot loops/panics). Once software
-  options are exhausted, test disabling Intel AMT/ME in firmware to measure
-  the firmware-phase boot-time change (this would be a firmware setting, not a
-  software-only change; compare firmware medians across several boots).
+- **S2idle/S0ix fix (2027-01-02):** Intel AMT/MEBx manageability was disabled
+  in firmware to let CSME power-gate on S0ix; this replaces the AMT KVM/WS-Man
+  recovery path (use WiFi/Tailscale SSH + physical access/Lanzaboote rollback).
+  The required software side is `nvme.noacpi=1` plus TLP `WOL_DISABLE="N"` so
+  e1000e keeps WoL `g` + `wakeup=enabled` across boot. Ethernet cable must be
+  unplugged during suspend. Clean-boot short probes reached S0ix reliably
+  (`SLP_S0`/`last_hw_sleep` 10.8–14.2 s per 15 s; 4/4 AC, 1/1 battery);
+  20-minute battery suspend used 0.050 Wh (0.15 W average, 99.4% S0ix,
+  PC10 +1195.77 s, capacity unchanged). Details in `CAVEATS.md`. Boot time is
+  unchanged.

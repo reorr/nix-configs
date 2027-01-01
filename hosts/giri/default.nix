@@ -408,6 +408,9 @@ in
       # Measured UKI is active; efivarfs is mounted after boot so tell systemd
       # early instead of letting the measured-os condition read efivars.
       "systemd.tpm2_measured_os=1"
+      # Giri's OEM_Rtd3 NVMe ACPI storage D3 path blocks S0ix (needs AMT
+      # disabled + I219 WoL g too); simple NVMe suspend lets SLP_S0 assert.
+      "nvme.noacpi=1"
     ];
     # Trim initrd to this CF-FV1: internal NVMe + TPM + i915 (Plymouth) and
     # basic PS/2/USB input for emergency recovery. btrfs/deps come from the
@@ -918,6 +921,9 @@ in
       # L1.1/L1.2 on the NVMe/PCIe links is required for package C10/S0ix.
       PCIE_ASPM_ON_BAT = "powersupersave";
       PCIE_ASPM_ON_SAV = "powersupersave";
+      # I219-LM needs magic-packet WoL enabled (with no link) to power-gate
+      # GbE/CSME handshake on S0ix; TLP defaults to disabling WoL.
+      WOL_DISABLE = "N";
       NMI_WATCHDOG = 0;
     };
   };

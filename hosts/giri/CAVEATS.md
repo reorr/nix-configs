@@ -87,12 +87,28 @@ Measured 2026-12-31 / 2027-01-01:
   charge thresholds available**.
 - Awake greeter idle: fixed from ~9 W to **~2.3–3.4 W** by removing Airlock's
   infinite pulsing opacity animation + Lava Lamp full-screen blur redraw.
-- S2idle sleep drain is still ~**2.3 W** (~36% / 19.5 Wh over 8h19m on
-  2027-01-01): S0ix is never entered (`SLP_S0=0`, `last_hw_sleep=0`, no PC10
-  during suspend) despite AMT/manageability off, e1000e WoL g + cable
-  unplugged, L1.2 ASPM, PSR off, greeter stopped, and i915 display disabled.
-  Sleep stays in PC2/PC3/PC8. Remaining suspect: platform/firmware S0ix quirk
-  (no S0ix BIOS switch found).
+- S2idle sleep drain: **fixed 2027-01-02**. Three blockers all had to be
+  removed to enter S0ix:
+  1. **Intel AMT/CSME manageability enabled in firmware.** Disabled via
+     BIOS/MEBx (`Intel AMT Configuration` → Manageability Feature Selection →
+     Disabled). AMT KVM/WS-Man is now unavailable; re-enabling it makes
+     `SLP_S0=0` again. Remote recovery is WiFi/Tailscale SSH + physical access.
+  2. **I219-LM WoL cleared at boot.** S0ix needs magic-packet WoL with no
+     Ethernet link (`ethtool -s enp0s31f6 wol g`, `power/wakeup=enabled`); TLP
+     defaults to `WOL_DISABLE=Y` and cleared it. Config sets `WOL_DISABLE="N"`.
+     The Ethernet cable must stay physically unplugged during suspend (a
+     plugged link also blocks S0ix, same as CF-SV1 bug 2192979).
+  3. **Giri-only `OEM_Rtd3` NVMe ACPI storage-D3 path.** Kernel parameter
+     `nvme.noacpi=1` makes NVMe use simple suspend; without it, AMT off + WoL g
+     still gives `SLP_S0=0`.
+  Validated on a clean boot: `SLP_S0`/`last_hw_sleep` 10.8–14.2 s per 15 s
+  probe (4/4 AC, 1/1 battery), PC10 increased during suspend. 20-minute
+  battery suspend drain (2027-01-02 06:37–06:57): 1195.03 s of 1202 s
+  (`SLP_S0` = `last_hw_sleep` = 1195.03 s = 99.4%), PC10 +1195.77 s, battery
+  50.80 → 50.75 Wh = 0.050 Wh = **0.15 W average**, capacity unchanged at 97%.
+  Extrapolated 8 h ≈ 1.2 Wh (~2.3% on 52.36 Wh → ~97.7% retention); full 8 h
+  overnight test not run. The old ~2.3 W failure state was 36% / 19.5 Wh over
+  8h19m.
 
 ## Impermanence caveats
 
