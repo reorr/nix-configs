@@ -72,10 +72,16 @@ Measured 2026-12-31 / 2027-01-01:
 
 - 2026-12-31: `386` cycles, `53.71 Wh` full → **97.2%** health.
 - 2027-01-01 after a deep discharge: `387` cycles, `51.35 Wh` full → **92.9%** health.
-- Sudden gauge jump during discharge: UPower logged `21%` at 09:12:02 →
-  `9%` at 09:13:13 (12% in 71 s) while recording 6–7 W (~0.3 Wh, ~0.6%).
-  That would need ~300 W; it was a fuel-gauge recalibration/voltage sag, not
-  real consumption. `energy_full` also dropped 54.05 → 51.35 Wh then.
+- 2027-01-01 full calibration cycle (99→8% discharge, then 8→100% + 10 min top-off):
+  `388` cycles, `52.36 Wh` full → **94.7%** health; `energy_full` unchanged by
+  calibration. Discharge took 2 h 45 m (~15 W CPU load), charge 2 h 42 m.
+- Sudden gauge jumps persisted: discharge `19% → 9%` in ~20 s (`5.08 Wh`), charge
+  `90% → 100%` (`5.15 Wh`) — symmetric 10% steps, impossible at the recorded
+  power (~15 W / ~3 W); fuel-gauge/EC reporting quirk, not real energy loss.
+- Earlier gauge jump: UPower logged `21%` at 09:12:02 → `9%` at 09:13:13
+  (12% in 71 s) while recording 6–7 W (~0.3 Wh, ~0.6%). That would need
+  ~300 W; it was a fuel-gauge recalibration/voltage sag, not real consumption.
+  `energy_full` also dropped 54.05 → 51.35 Wh then.
 - Charging: ~54 W at low SoC, tapering to **~3.8 W at 91%**; 80→100% is slow
   CV/absorption phase. TLP reports generic Panasonic battery care with **no
   charge thresholds available**.
