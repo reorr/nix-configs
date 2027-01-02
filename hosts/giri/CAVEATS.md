@@ -153,6 +153,21 @@ Measured 2026-12-31 / 2027-01-01:
   is estimated 3–5 W from these measurements but was not measured as an 8 h
   real workday. The ≤2 W idle goal was missed by ~0.2–0.3 W (panel ~0.75–0.9 W
   even at 1% + PSR2; platform ~1.0 W; shell/CPU ~0.4 W).
+- **Multi-task YouTube 1080p brightness test (2027-01-02, battery, 10 min
+  each):** actual YouTube `dQw4w9WgXcQ` via mpv/yt-dlp (format 137 = 1920x1080
+  H.264 25 fps) + format 140 AAC audio over PipeWire, VAAPI decode, looping,
+  plus a 1-core `gcc -O2` compile loop as the other task:
+  - 5% backlight (raw 480/9600): **10.26 W average** (1.71 Wh / 600 s,
+    RAPL package 5.42–5.92 W across repeat).
+  - 10% backlight (raw 960/9600): **10.32 W average** (1.72 Wh / 600 s,
+    RAPL 5.92 W).
+  Difference 0.06 W is within gauge quantisation (0.01 Wh/600 s = 0.06 W):
+  at this ~10 W workload the 5%-vs-10% backlight step is negligible. A 5%-10%
+  backlight alone is worth at most ~0.1–0.2 W based on the earlier screen-off
+  delta (~0.75–0.9 W total panel at 1%); runtime at this workload is ~4 h on
+  the usable 90→20% portion. First 5% run was discarded because the mpv
+  timeout expired ~20 s before the measurement ended; clean rerun kept mpv
+  alive at the end (verified).
 - **Server/AC mode verified:** `/etc/systemd/logind.conf` has
   `HandleLidSwitch=suspend` + `HandleLidSwitchExternalPower=ignore` (AC stays
   awake with lid closed; config verified, physical lid not actuated).
