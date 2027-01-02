@@ -106,9 +106,13 @@ Measured 2026-12-31 / 2027-01-01:
   battery suspend drain (2027-01-02 06:37–06:57): 1195.03 s of 1202 s
   (`SLP_S0` = `last_hw_sleep` = 1195.03 s = 99.4%), PC10 +1195.77 s, battery
   50.80 → 50.75 Wh = 0.050 Wh = **0.15 W average**, capacity unchanged at 97%.
-  Extrapolated 8 h ≈ 1.2 Wh (~2.3% on 52.36 Wh → ~97.7% retention); full 8 h
-  overnight test not run. The old ~2.3 W failure state was 36% / 19.5 Wh over
-  8h19m.
+  2-hour battery suspend with smartplug off (07:04:56–09:04:58): wall 7202 s,
+  `SLP_S0` 7187.46 s = **99.80%**, PC10 +7195.89 s, battery 50.64 → 50.28 Wh
+  = 0.36 Wh = **0.18 W average**, capacity 97 → 96% (0.69% of full).
+  (`last_hw_sleep` sysfs truncates the 7,187,461,762 µs counter to 32 bits:
+  2,892,494,466 = 7,187,461,762 − 2^32.) Extrapolated 8 h ≈ 1.44 Wh (~2.75%
+  on 52.36 Wh → ~97.3% retention); full 8 h overnight test not run. The old
+  ~2.3 W failure state was 36% / 19.5 Wh over 8h19m.
 
 ## Impermanence caveats
 

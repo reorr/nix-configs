@@ -151,5 +151,6 @@ webcam, touchpad, TPM, Tailscale and greeter startup.
   unplugged during suspend. Clean-boot short probes reached S0ix reliably
   (`SLP_S0`/`last_hw_sleep` 10.8–14.2 s per 15 s; 4/4 AC, 1/1 battery);
   20-minute battery suspend used 0.050 Wh (0.15 W average, 99.4% S0ix,
-  PC10 +1195.77 s, capacity unchanged). Details in `CAVEATS.md`. Boot time is
-  unchanged.
+  PC10 +1195.77 s); 2-hour battery suspend used 0.36 Wh (**0.18 W average**,
+  **99.80% S0ix**, PC10 +7195.89 s, capacity 97 → 96%). Details in
+  `CAVEATS.md`. Boot time is unchanged.
