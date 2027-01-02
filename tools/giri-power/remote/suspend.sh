@@ -1,5 +1,5 @@
 #!/run/current-system/sw/bin/bash
-export PATH=/run/current-system/sw/bin:/run/wrappers/bin:/nix/var/nix/profiles/default/bin
+export PATH=/run/wrappers/bin:/run/current-system/sw/bin:/nix/var/nix/profiles/default/bin
 # Args: DURATION_SECONDS OUTFILE. Run as root (systemd-run). Writes key=value result.
 source "$(dirname "$0")/common.sh"
 DURATION=${1:?duration}; OUTFILE=${2:-/tmp/giri-power-result.txt}
