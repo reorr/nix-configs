@@ -168,6 +168,21 @@ Measured 2026-12-31 / 2027-01-01:
   the usable 90→20% portion. First 5% run was discarded because the mpv
   timeout expired ~20 s before the measurement ended; clean rerun kept mpv
   alive at the end (verified).
+  The above 5/10% runs were on TLP battery profile (`powersave` governor,
+  EPP `balance_power`, turbo allowed) — **not** the desktop power-saver
+  profile (PowerProfiles `ActiveProfile` was still `performance`).
+- **Power-saver profile tuning (2027-01-02):** `power-saver` now means
+  `CPU_BOOST_ON_SAV=0` (no turbo), `CPU_MAX_PERF_ON_SAV=60`,
+  `CPU_ENERGY_PERF_POLICY_ON_SAV=power`, and `TLP_PROFILE_BAT="SAV"` so
+  unplugging selects power-saver automatically. Verified after reboot: on
+  battery TLP profile **power-saver/SAV**, PowerProfiles **power-saver**,
+  `no_turbo=1`, `max_perf_pct=60`, EPP `power`; replug restores
+  performance/AC. Same 10%-brightness YouTube 1080p + 1-core compile test
+  (300 s): **8.52 W** (RAPL 4.27 W, -1.8 W / -17% vs 10.32 W); max-perf 45%
+  gave 8.49 W (same plateau) and GPU max-freq cap 600 MHz gave 8.55 W (no
+  further gain — decode already runs at 400 MHz). Still slightly above the
+  ≤8 W heavy target for this synthetic CPU-saturated combo; VAAPI playback
+  stayed alive. Config commit `ec94518`.
 - **Server/AC mode verified:** `/etc/systemd/logind.conf` has
   `HandleLidSwitch=suspend` + `HandleLidSwitchExternalPower=ignore` (AC stays
   awake with lid closed; config verified, physical lid not actuated).
