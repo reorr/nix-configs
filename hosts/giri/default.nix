@@ -411,6 +411,9 @@ in
       # Giri's OEM_Rtd3 NVMe ACPI storage D3 path blocks S0ix (needs AMT
       # disabled + I219 WoL g too); simple NVMe suspend lets SLP_S0 assert.
       "nvme.noacpi=1"
+      # KFENCE toggles static keys (IPIs to all CPUs) every 100 ms; disable
+      # its sampling at boot to cut ~10 wakeups/s + IPI storms when idle.
+      "kfence.sample_interval=0"
     ];
     # Trim initrd to this CF-FV1: internal NVMe + TPM + i915 (Plymouth) and
     # basic PS/2/USB input for emergency recovery. btrfs/deps come from the

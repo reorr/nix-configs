@@ -26,6 +26,7 @@ let
     /etc root root 0755
     /etc/NetworkManager root root 0755
     /var/lib/mandara-login root root 0755
+    /var/lib/sbctl root root 0700
     /var/cache root root 0755
     /root root root 0755
     /root/.cache root root 0755
@@ -75,6 +76,7 @@ in
     hideMounts = true;
     directories = [
       "/var/lib/nixos"          # UID/GID map — MUST be persisted or ownership breaks
+      "/var/lib/sbctl"          # Lanzaboote/Secure Boot signing keys — MUST survive root wipe
       "/var/log"
       "/var/lib/systemd"        # random seed, timers, etc.
       "/var/lib/NetworkManager"
