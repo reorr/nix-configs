@@ -803,6 +803,10 @@ in
   };
 
   hardware.graphics.enable = true;
+  # Tiger Lake VAAPI needs the iHD driver; without it Chrome/mpv fall back
+  # to software decode (and log vaInitialize failed: unknown libva error).
+  hardware.graphics.extraPackages = with pkgs; [ intel-media-driver ];
+  environment.sessionVariables.LIBVA_DRIVERS_PATH = "/run/opengl-driver/lib/dri";
   hardware.enableRedistributableFirmware = true;   # iwlwifi / i915 / ... firmware
   hardware.bluetooth.enable = true;                # CF-FV1 has bluetooth; /var/lib/bluetooth is persisted
   # dconf D-Bus service: Mandara's theme.sync_system calls `gsettings set

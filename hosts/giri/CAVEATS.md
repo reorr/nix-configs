@@ -183,6 +183,23 @@ Measured 2026-12-31 / 2027-01-01:
   further gain — decode already runs at 400 MHz). Still slightly above the
   ≤8 W heavy target for this synthetic CPU-saturated combo; VAAPI playback
   stayed alive. Config commit `ec94518`.
+- **Chrome + real YouTube 1080p/4K with VAAPI (2027-01-02):** earlier mpv
+  runs were missing the Intel iHD VAAPI driver (`vaInitialize failed: unknown
+  libva error`); added `intel-media-driver` to `hardware.graphics.extraPackages`
+  and `LIBVA_DRIVERS_PATH=/run/opengl-driver/lib/dri`. Chrome 159 launched on
+  Wayland with `--password-store=basic` (without it network requests hang on
+  Secret Service), `--enable-features=VaapiVideoDecoder,VaapiVideoDecodeLinuxGL`
+  and iHD loaded in the GPU process. Actual YouTube `dQw4w9WgXcQ` played in
+  Chrome (quality forced via `movie_player.setPlaybackQualityRange`, video
+  `loop=true`), 10% brightness, battery power-saver (TLP `power-saver/SAV`,
+  `no_turbo=1`, `max_perf_pct=60`, EPP `power`), 300 s each:
+  - 1080p (`w=1920,h=1080`): **5.28 W** average (0.44 Wh/300 s, RAPL 1.94 W),
+    0 dropped frames.
+  - 4K (`w=3840,h=2160`): **5.76 W** average (0.48 Wh/300 s, RAPL 2.14 W),
+    0 dropped frames.
+  So Chrome 4K hardware-decoded playback is well under the ≤8 W media target;
+  the earlier 10.3 W / 8.5 W numbers were software decode + a CPU-saturated
+  compile loop.
 - **Server/AC mode verified:** `/etc/systemd/logind.conf` has
   `HandleLidSwitch=suspend` + `HandleLidSwitchExternalPower=ignore` (AC stays
   awake with lid closed; config verified, physical lid not actuated).
