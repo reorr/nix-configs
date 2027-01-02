@@ -7,7 +7,7 @@ Notes on the current design: **systemd-homed encrypted home + ephemeral root
 
 | # | Issue | Effect |
 |---|-------|--------|
-| 1 | **`/var/lib/sbctl` is not in the persistence list** | Ephemeral root wipes the Lanzaboote signing keys on the first reboot → `nixos-rebuild boot` fails with `Failed to read public key from /var/lib/sbctl/keys/db/db.pem` and new generations can't be signed. It worked in the VM only because the keys were re-copied from the installer every time. Also back them up off-machine. |
+| 1 | ~~**`/var/lib/sbctl` is not in the persistence list**~~ — **fixed 2027-01-02**: `/var/lib/sbctl` added to impermanence + `persistSpecs` (0700), existing keys copied to `/persist/var/lib/sbctl`, verified after reboot into gen 164 (`keys/db/db.pem` present, Secure Boot enabled / measured UKI+OS). Still back the keys up off-machine. | Ephemeral root used to wipe the Lanzaboote signing keys on reboot → `nixos-rebuild boot` would fail with `Failed to read public key from /var/lib/sbctl/keys/db/db.pem`. |
 | 2 | ~~No UKI generation limit~~ — **fixed**: `boot.lanzaboote.configurationLimit = 3` | Without it every system generation in `/nix/var/nix/profiles` gets a UKI + kernel/initrd on the 512 MB ESP (one install with 27 profile gens filled ~160 MB; old gens are recreated by Lanzaboote install). |
 
 ## systemd-homed caveats
@@ -87,6 +87,28 @@ Measured 2026-12-31 / 2027-01-01:
   charge thresholds available**.
 - Awake greeter idle: fixed from ~9 W to **~2.3–3.4 W** by removing Airlock's
   infinite pulsing opacity animation + Lava Lamp full-screen blur redraw.
+- Awake power measurements 2027-01-02 (BAT1 energy delta, smartplug off,
+  TLP battery profile; 0.01 Wh gauge quantisation makes 5-min tests ±0.12 W):
+  - niri + Mandara desktop idle (temporary manual session, 1% brightness,
+    PSR2 DEEP_SLEEP): **2.16 W** over 5 min (RAPL package 0.40 W).
+  - Same with screen off (`niri msg output eDP-1 off`): **1.40 W** over
+    3 min, so the panel/backlight costs ~0.75–0.9 W even at 1% + PSR2.
+  - Same with Mandara stopped: **1.92 W** over 5 min, RAPL 0.36 W → Mandara
+    idle costs ~0.1–0.2 W (polkit warning every 30 s was a temp-session
+    artifact; resource/LED/clock services account for ~13 wakeups/s).
+  - KFENCE boot param `kfence.sample_interval=0` (gen 164) removed
+    `toggle_allocation_gate` ~9.6 wakeups/s + all-CPU static-key IPIs:
+    greeter powertop wakeups dropped 199–232 -> **131/s**, tick_nohz handler
+    90–119 -> **49/s**. Greeter battery idle after reboot: **2.28 W** over
+    5 min (RAPL 0.43 W) — still above the 2 W target; the remaining gap is
+    panel (~0.8 W) + platform (~1.0 W) + shell/CPU (~0.4 W).
+  - 1-core `gcc -O2` compile loop: **6.40 W** over 3 min (RAPL 3.53 W).
+  - 1080p30 H.264 playback (`mpv --hwdec=vaapi`, 1920x1080, EGL dmabuf
+    interop; synthetic 56 MB file): **5.70 W** over 2 min (RAPL 2.18 W).
+  - Unbinding unused active PCI devices (`sdhci-pci` card reader, `intel-spi`,
+    `intel_vsec`, `intel_ish_ipc`) put each into D3/suspended; 5-min battery
+    tests could not resolve any total-power change beyond gauge noise, so
+    this was not committed (restored by reboot).
 - S2idle sleep drain: **fixed 2027-01-02**. Three blockers all had to be
   removed to enter S0ix:
   1. **Intel AMT/CSME manageability enabled in firmware.** Disabled via
@@ -113,6 +135,47 @@ Measured 2026-12-31 / 2027-01-01:
   2,892,494,466 = 7,187,461,762 − 2^32.) Extrapolated 8 h ≈ 1.44 Wh (~2.75%
   on 52.36 Wh → ~97.3% retention); full 8 h overnight test not run. The old
   ~2.3 W failure state was 36% / 19.5 Wh over 8h19m.
+- **15-minute battery suspend re-validation (gen 164, 2027-01-02, smartplug
+  off):** wall 902 s, `SLP_S0` 895.119 s = **99.24%**, PC10 +895.713 s,
+  battery 49.28 → 49.22 Wh = 0.06 Wh = **0.239 W average** (15-min gauge
+  quantisation ±0.04 W), capacity stayed 94%, plug restored ON and charging.
+  This confirms KFENCE-off + persisted-sbctl generation did not regress S0ix.
+  Projection: at the existing 2-hour 0.18 W rate, 7 days = 30.2 Wh = 57.8%
+  of 52.36 Wh → **~42% retained**; at the conservative 15-min 0.24 W rate,
+  7 days = 40.3 Wh = 77.0% → ~23% retained (allowed average is 0.249 W for
+  ≥20% retained). 15-min quantisation is coarse and BMS/self-discharge margin
+  (~2–3%/week) is not included; the 2-hour result has the large margin and a
+  full 7-day soak is still the only definitive check.
+- **Workday extrapolation (8 h unplugged not run in this session):**
+  measured awake rates are 2.16–2.28 W idle, 5.70 W 1080p30 VAAPI video,
+  6.40 W 1-core compile. A mixed 8 h day averaging ≤5 W uses ≤40 Wh = 76.4%
+  of 52.36 Wh, leaving ≥~20% from 96–100% start; typical office/programming
+  is estimated 3–5 W from these measurements but was not measured as an 8 h
+  real workday. The ≤2 W idle goal was missed by ~0.2–0.3 W (panel ~0.75–0.9 W
+  even at 1% + PSR2; platform ~1.0 W; shell/CPU ~0.4 W).
+- **Server/AC mode verified:** `/etc/systemd/logind.conf` has
+  `HandleLidSwitch=suspend` + `HandleLidSwitchExternalPower=ignore` (AC stays
+  awake with lid closed; config verified, physical lid not actuated).
+  Tailscale SSH from another machine to `100.102.254.15` works; LAN
+  `192.168.10.133` works; Docker 29.10.2/btrfs `hello-world` works; a
+  background job survived client disconnect; 4 parallel `gcc` loops for 25 s
+  kept max thermal zone at 47–48 °C, CPU 2.3 GHz performance, 0 failed units.
+  Ethernet cable remains **unplugged** (`enp0s31f6` carrier 0, `Link detected:
+  no`, Wake-on `g`, wakeup enabled) — required for S0ix; server reachability
+  is WiFi/Tailscale. AC smartplug left ON, battery charging at 95%.
+- **Boot timing gen 164 (5 boots, 2027-01-02):** totals 17.274 / 16.942 /
+  16.987 / 17.052 / 17.117 s → **median 17.052 s**; median phases: firmware
+  **12.317 s** (12.218–12.349), loader 1.146 s, kernel 1.109 s, initrd
+  1.358 s, userspace 1.183 s, graphical target reached **932 ms** in
+  userspace; software-only median **4.769 s**. Cold boot <5 s is not
+  physically available without firmware changes: POST/loader/kernel alone
+  are ~14.6 s. 0 failed units on all 5 boots; generation 164 selected on all.
+  `kexec -l` of the current bzImage+initrd succeeds (`kexec_loaded=1`) and
+  unloads cleanly (`kexec -u`), but was not executed/defaulted: it bypasses
+  Lanzaboote Secure Boot + measured UKI/TPM chain, so cold firmware floor
+  stays 12.3 s. An 8 s AC RTC suspend/resume took 9.999 s wall (~2.0 s
+  overhead incl. rtcwake setup; AC probe S0ix residency only 3.38 s), while
+  the battery 15-min suspend hit 99.24% S0ix; AC is server-stay-awake mode.
 
 ## Impermanence caveats
 

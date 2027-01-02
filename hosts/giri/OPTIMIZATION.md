@@ -154,3 +154,28 @@ webcam, touchpad, TPM, Tailscale and greeter startup.
   PC10 +1195.77 s); 2-hour battery suspend used 0.36 Wh (**0.18 W average**,
   **99.80% S0ix**, PC10 +7195.89 s, capacity 97 → 96%). Details in
   `CAVEATS.md`. Boot time is unchanged.
+- **Wakeups / KFENCE + sbctl persistence (2027-01-02, gen 164):**
+  `kfence.sample_interval=0` boot param disables KFENCE's 100 ms static-key
+  toggling (`toggle_allocation_gate` ~9.6 wakeups/s + all-CPU IPIs).
+  Powertop idle wakeups dropped from 199–232/s (desktop) to **131/s**
+  (greeter); `tick_nohz_handler` 90–119/s -> 49/s. Greeter battery idle is
+  **2.28 W** (5-min, RAPL 0.43 W); desktop idle was 2.16 W pre-KFENCE
+  (RAPL 0.40 W), screen-off 1.40 W, Mandara-off 1.92 W. Light 1-core compile
+  **6.40 W**; 1080p30 VAAPI mpv playback **5.70 W** (RAPL 2.18 W).
+  `/var/lib/sbctl` is now persisted under `/persist` (keys copied before
+  reboot; verified present after boot into gen 164); fixes CAVEATS #1.
+  Remaining idle gap to the ≤2 W target is panel backlight/panel (~0.75–0.9 W
+  even at 1% + PSR2 deep sleep) + platform (~1.0 W) + shell (~0.2 W) — not
+  solvable by further TLP/kernel-node tweaks tested (EPP `power` vs
+  `balance_power` gave 0.40 vs 0.41 W RAPL; SD reader/intel-spi/intel_vsec/
+  ISH unbind below gauge resolution).
+- **Gen 164 re-validation (2027-01-02):** 15-min battery suspend 902 s,
+  `SLP_S0` 895.119 s = 99.24%, PC10 +895.713 s, 49.28 → 49.22 Wh = 0.06 Wh
+  = **0.239 W** (15-min quantisation ±0.04 W); existing 2-h 0.18 W still
+  gives ~42% retained after 7 days, conservative 0.24 W gives ~23%. 5-boot
+  median **17.052 s** total (firmware 12.317 s, loader 1.146 s, kernel
+  1.109 s, initrd 1.358 s, userspace 1.183 s, graphical 932 ms; software-only
+  median 4.769 s). `kexec -l` load-only succeeds and unloads; not defaulted
+  because it skips Lanzaboote Secure Boot/measured UKI+TPM. Server mode AC
+  verified (lid-ignore config, Tailscale SSH, Docker, detached job survived,
+  compile 47–48 °C max, 0 failed units). Details in `CAVEATS.md`.
