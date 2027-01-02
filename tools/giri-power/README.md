@@ -29,6 +29,7 @@ tools/giri-power/giri-power media --duration 5m --brightness 10 --quality 4k --c
 tools/giri-power/giri-power reset-s0ix                    # PCI-reset reboot if SLP_S0 stuck at 0
 tools/giri-power/giri-power cleanup
 tools/giri-power/giri-power report
+tools/giri-power/nightly                           # full overnight suite (4h sleep + awake + server soak)
 ```
 Results are JSON in `power-results/<timestamp>-<label>.json` (gitignored).
 Each exits non-zero when a regression check fails.

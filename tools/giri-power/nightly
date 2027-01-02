@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# 8-hour overnight giri power suite: 4h sleep + awake battery suite + server soak.
+set -u
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+GP="$SCRIPT_DIR/giri-power"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+mkdir -p "$REPO_ROOT/power-results"
+LOG="$REPO_ROOT/power-results/nightly-$(date +%Y%m%d-%H%M%S).log"
+exec > >(tee -a "$LOG") 2>&1
+echo "giri-power nightly start $(date '+%F %T') log=$LOG"
+S="ssh -o BatchMode=yes -o ConnectTimeout=8 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null imo@${GIRI_HOST:-192.168.10.133}"
+RESULTS=""
+run_step() {
+  local name=$1; shift
+  echo
+  echo "===== [$(date +%T)] START $name ====="
+  "$@"
+  local rc=$?
+  echo "===== [$(date +%T)] END $name rc=$rc ====="
+  RESULTS="$RESULTS$name=$rc\n"
+  return $rc
+}
+ensure_ac() {
+  local ac
+  ac=$($S 'cat /sys/class/power_supply/AC/online' 2>/dev/null || echo '?')
+  if [ "$ac" != 1 ]; then
+    echo "SAFETY: AC=$ac after step; running cleanup/plug restore"
+    "$GP" cleanup || true
+    ac=$($S 'cat /sys/class/power_supply/AC/online' 2>/dev/null || echo '?')
+    [ "$ac" = 1 ] || { echo "SAFETY ABORT: AC restore failed"; exit 1; }
+  fi
+}
+
+echo "=== [$(date +%T)] preflight ==="
+"$GP" cleanup >/dev/null 2>&1 || true
+"$GP" preflight || { echo "preflight failed; aborting"; exit 1; }
+
+echo "=== [$(date +%T)] 30s S0ix probe ==="
+if ! run_step probe-30s "$GP" probe; then
+  echo "probe failed; attempting reset-s0ix"
+  run_step reset-s0ix "$GP" reset-s0ix || true
+  sleep 5
+  "$GP" preflight || { echo "preflight failed after reset; aborting"; exit 1; }
+  if ! run_step probe-30s-retry "$GP" probe; then
+    echo "probe retry failed; aborting before long sleep"
+    "$GP" cleanup || true
+    exit 1
+  fi
+fi
+ensure_ac
+
+echo "=== [$(date +%T)] 4h sleep test ==="
+run_step sleep-4h "$GP" sleep --duration 4h --no-probe
+ensure_ac
+echo "wake/recharge summary:"
+$S 'date +%T; uptime; cat /sys/class/power_supply/AC/online; grep -E "CAPACITY|STATUS|ENERGY_NOW" /sys/class/power_supply/BAT1/uevent; echo touchpad=$(cat /sys/bus/i2c/devices/i2c-SYNA0103:00/power/wakeup); systemctl is-active systemd-tmpfiles-clean.timer logrotate.timer' || true
+
+echo "=== [$(date +%T)] awake battery suite ==="
+run_step idle-1pct-10m "$GP" idle --duration 10m --brightness 1; ensure_ac
+run_step idle-5pct-5m "$GP" idle --duration 5m --brightness 5; ensure_ac
+run_step idle-10pct-5m "$GP" idle --duration 5m --brightness 10; ensure_ac
+run_step idle-screenoff-5m "$GP" idle --duration 5m --brightness 1 --screen-off; ensure_ac
+run_step compile-10m "$GP" compile --duration 10m; ensure_ac
+run_step media-1080p-10m "$GP" media --duration 10m --brightness 10 --quality 1080p; ensure_ac
+run_step media-4k-10m "$GP" media --duration 10m --brightness 10 --quality 4k; ensure_ac
+run_step media-1080p-compile-10m "$GP" media --duration 10m --brightness 10 --quality 1080p --compile; ensure_ac
+run_step media-1080p-5pct-5m "$GP" media --duration 5m --brightness 5 --quality 1080p; ensure_ac
+
+echo "=== [$(date +%T)] AC server/agent check (10m soak) ==="
+server_check() {
+  echo "AC=$(ssh -o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null imo@192.168.10.133 'cat /sys/class/power_supply/AC/online')"
+  ssh -o BatchMode=yes -o ConnectTimeout=8 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null imo@100.102.254.15 'echo tailscale_ssh_ok hostname=$(hostname)' || echo "WARN tailscale ssh failed"
+  ssh -o BatchMode=yes -o ConnectTimeout=8 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null imo@192.168.10.133 'grep -H "HandleLidSwitch" /etc/systemd/logind.conf 2>/dev/null; sudo systemctl start docker.socket 2>/dev/null; sudo docker info --format "docker={{.ServerVersion}} {{.Driver}}"' || true
+  ssh -o BatchMode=yes -o ConnectTimeout=8 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null imo@192.168.10.133 'rm -f /tmp/giri-nightly-soak.done; nohup setsid bash -c "timeout 600 sh -c '\''while :; do gcc -O2 -pipe -c /tmp/giri-nightly-bench.c -o /tmp/giri-nightly-bench.o 2>/dev/null; done'\''; echo done > /tmp/giri-nightly-soak.done" >/dev/null 2>&1 </dev/null & echo soak_started'
+  cat > /tmp/giri-nightly-bench.c <<'C'
+#include <stdio.h>
+#include <math.h>
+int main(){double s=0;for(int i=0;i<100000;i++)s+=sin((double)i/10.0);printf("%f\n",s);return 0;}
+C
+  cat /tmp/giri-nightly-bench.c | ssh -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null imo@192.168.10.133 'cat > /tmp/giri-nightly-bench.c'
+  sleep 600
+  ssh -o BatchMode=yes -o ConnectTimeout=8 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null imo@192.168.10.133 'rm -f /tmp/giri-nightly-soak.done /tmp/giri-nightly-bench.c; echo "temp_max=$(( $(sort -n /sys/class/thermal/thermal_zone*/temp | tail -1)/1000 ))C"; cat /sys/class/power_supply/AC/online; grep -E "CAPACITY|STATUS" /sys/class/power_supply/BAT1/uevent' || true
+}
+run_step server-10m-soak server_check; ensure_ac
+
+echo "=== [$(date +%T)] final cleanup/report ==="
+run_step report "$GP" report || true
+run_step cleanup "$GP" cleanup || true
+"$GP" preflight || true
+echo "=== [$(date +%T)] step results ==="
+printf '%b' "$RESULTS"
+echo "giri-power nightly done $(date '+%F %T')"
