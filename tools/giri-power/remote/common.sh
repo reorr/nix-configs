@@ -5,6 +5,12 @@ export XDG_RUNTIME_DIR=/run/user/1000
 export DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus
 export WAYLAND_DISPLAY=wayland-1
 export NIRI_SOCKET="$(ls /run/user/1000/niri.wayland-*.sock 2>/dev/null | head -1)"
+# Python is not in system PATH on giri; the python3 in the tlp-pd closure is
+# stable, or the caller can set GIRI_PYTHON.
+PYTHON=${GIRI_PYTHON:-$(command -v python3 2>/dev/null || true)}
+if [ -z "$PYTHON" ]; then
+  PYTHON=$(ls /nix/store/*-python3-3.*/bin/python3 2>/dev/null | head -1)
+fi
 HA_TOKEN_FILE=/tmp/giri-power-ha-token
 HA_URL=http://192.168.10.4:8123
 BAT_UEVENT=/sys/class/power_supply/BAT1/uevent

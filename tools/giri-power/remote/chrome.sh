@@ -3,7 +3,7 @@
 source "$(dirname "$0")/common.sh"
 cmd=${1:?start|stop|verify}; quality=${2:-hd1080}
 case "$quality" in 1080p|hd1080) quality=hd1080; want_w=1920;; 2160p|4k|hd2160) quality=hd2160; want_w=3840;; *) echo "quality must be 1080p or 2160p" >&2; exit 2;; esac
-cdp() { /run/current-system/sw/bin/python3 "$(dirname "$0")/cdp.py" "$1"; }
+cdp() { "$PYTHON" "$(dirname "$0")/cdp.py" "$1"; }
 case "$cmd" in
   start)
     /run/current-system/sw/bin/pkill -f '/tmp/giri-power-chrome' 2>/dev/null || true

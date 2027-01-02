@@ -1,4 +1,4 @@
-#!/run/current-system/sw/bin/python3
+#!/usr/bin/env python3
 # Minimal Chrome DevTools Protocol websocket client (stdlib only).
 import socket, base64, os, struct, json, sys, urllib.request, re, time
 
