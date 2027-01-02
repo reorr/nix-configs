@@ -135,6 +135,14 @@ Measured 2026-12-31 / 2027-01-01:
   2,892,494,466 = 7,187,461,762 − 2^32.) Extrapolated 8 h ≈ 1.44 Wh (~2.75%
   on 52.36 Wh → ~97.3% retention); full 8 h overnight test not run. The old
   ~2.3 W failure state was 36% / 19.5 Wh over 8h19m.
+- **Sleep preflight fix (2027-01-02, commit `f72f84c`):** touchpad wakeup
+  (`i2c-SYNA0103:00`) was `enabled` again after reboot — the early
+  `systemd-tmpfiles` write loses the race with i2c-hid device creation.
+  Added a udev `add|change` rule forcing `power/wakeup=disabled`; verified
+  after reboot (`touchpad=disabled`, `serio0=disabled`, WiFi wakeup disabled,
+  Ethernet `wakeup=enabled`/`Wake-on: g` with carrier 0). Before a 4 h suspend
+  also stop `systemd-tmpfiles-clean.timer` and `logrotate.timer` (next
+  occurrences fall inside the window), restore AC after wake.
 - **15-minute battery suspend re-validation (gen 164, 2027-01-02, smartplug
   off):** wall 902 s, `SLP_S0` 895.119 s = **99.24%**, PC10 +895.713 s,
   battery 49.28 → 49.22 Wh = 0.06 Wh = **0.239 W average** (15-min gauge
