@@ -55,7 +55,7 @@ def main():
         'pc10_s': round(dpc10 / 1e6, 3),
         'pc10_ratio': round(pc10_ratio, 5),
         'rapl_w': round(rapl_w, 4) if rapl_w is not None else None,
-        'projected_7d_retained_pct': round(100.0 - avg_w * 168.0 / 52.36 * 100.0, 1),
+        'projected_7d_retained_pct': (round(100.0 - avg_w * 168.0 / 52.36 * 100.0, 1) if args.mode == 'sleep' and dt >= 300 else None),
         'capacity_start': raw.get('pre_capacity'),
         'capacity_end': raw.get('post_capacity'),
     }
@@ -101,7 +101,9 @@ def main():
     print(f"RESULT {args.label or args.mode}: {'PASS' if passed else 'FAIL'}")
     print(f"  dt={dt}s delta_wh={de_wh:.3f} avg={avg_w:.3f}W rapl={derived['rapl_w']} slp_s0={derived['slp_s0_s']}s ({s0_ratio*100:.2f}%) pc10={derived['pc10_s']}s ({pc10_ratio*100:.2f}%) cap={derived['capacity_start']}->{derived['capacity_end']}")
     if args.mode == 'sleep':
-        print(f"  7d_projection_retained={derived['projected_7d_retained_pct']}% checks={checks}")
+        if derived['projected_7d_retained_pct'] is not None:
+            print(f"  7d_projection_retained={derived['projected_7d_retained_pct']}%")
+        print(f"  checks={checks}")
     for w in warnings:
         print(f"  WARN: {w}")
     print(f"  saved: {args.out}")

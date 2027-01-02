@@ -325,7 +325,7 @@ cmd_cleanup() {
   gssh "$REMOTE/compile.sh stop" >/dev/null 2>&1 || true
   restore_timers_from_remote
   remove_token
-  gssh 'rm -f /tmp/giri-power-*' >/dev/null 2>&1 || true
+  gssh 'find /tmp -maxdepth 1 -name "giri-power-*" -exec rm -rf {} +' >/dev/null 2>&1 || true
   load_token 2>/dev/null || true
   [ -n "${HA_TOKEN:-}" ] && { ensure_plug_on || true; }
   echo "cleanup done"

@@ -49,7 +49,11 @@ Each exits non-zero when a regression check fails.
 - **media**: Chrome 159 Wayland with `--password-store=basic`, iHD VAAPI, CDP
   helper forces YouTube quality (`1080p` or `4k`) and loops; measures battery +
   RAPL; fails above 8 W, wrong video width, or dropped frames > 0.
-  `--compile` adds the 1-core compile task.
+  `--compile` adds the 1-core compile task. `--source auto|youtube|local`
+  (default `auto`): if YouTube returns a bot/CAPTCHA page, automatically falls
+  back to a cached local 1080p/4K test video in
+  `~/.local/share/giri-power/media/` (generated once with ffmpeg). Use
+  `--source local` for deterministic offline runs.
 - **reset-s0ix**: sets `/sys/kernel/reboot/type=pci` and reboots; use when
   probes show SLP_S0=0 after a long suspend (known stuck-state recovery).
 - **cleanup**: kills test desktop/Chrome/compile, restores greeter, brightness
