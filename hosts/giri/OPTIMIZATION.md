@@ -179,3 +179,11 @@ webcam, touchpad, TPM, Tailscale and greeter startup.
   because it skips Lanzaboote Secure Boot/measured UKI+TPM. Server mode AC
   verified (lid-ignore config, Tailscale SSH, Docker, detached job survived,
   compile 47–48 °C max, 0 failed units). Details in `CAVEATS.md`.
+- **1-hour S0ix validation (2027-01-02, rebuilt latest config + 3 ACPI
+  reboots):** 3602 s wall, battery 50.24 → 50.05 Wh = **0.19 Wh / 0.190 W**,
+  `SLP_S0` **3593.954 s = 99.78%**, PC10 +3596.106 s, capacity 96% unchanged,
+  smartplug auto-restored ON, timers restored, touchpad wake disabled.
+  7-day projection at 0.190 W = 31.9 Wh = 61% of 52.36 Wh → **~39% retained**.
+  Earlier 4 h attempt was invalid (missing PATH in systemd-run job; S0ix
+  did not assert and post-wake SLP_S0=0; recovered with
+  `/sys/kernel/reboot/type=pci` reboot).

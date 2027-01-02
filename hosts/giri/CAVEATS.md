@@ -154,6 +154,24 @@ Measured 2026-12-31 / 2027-01-01:
   ≥20% retained). 15-min quantisation is coarse and BMS/self-discharge margin
   (~2–3%/week) is not included; the 2-hour result has the large margin and a
   full 7-day soak is still the only definitive check.
+- **1-hour battery S0ix validation (2027-01-02 19:11:00–20:11:02, latest
+  config after rebuild + 3 reboots):** 30 s preflight probe was SLP_S0
+  26.035 s / 32 s (working after PCI-reset reboot fix, see below). 1-hour
+  test: wall 3602 s, battery 50.24 → 50.05 Wh = **0.19 Wh = 0.190 W average**,
+  capacity stayed 96%, `SLP_S0` delta **3593.954 s (99.78% of wall)**, PC10
+  +3596.106 s, `rtcwake_rc=0`; smartplug ON after wake, AC=1 charging,
+  timers restored, touchpad wake disabled. 7-day projection at 0.19 W:
+  31.9 Wh = 61.0% of 52.36 Wh → **~39% retained** (allowed average is
+  0.249 W for ≥20% retained; 24% margin).
+- **4-hour attempt (14:04:54–18:04:57) was invalid, do not use as sleep
+  evidence:** suspend/resume held 4 h, but the `systemd-run` job lacked
+  `PATH` (cat/awk/date failed), so pre/post, SLP_S0/PC10 were not captured
+  and auto AC-restore failed. Battery went ~48.62 → 46.75 Wh (~0.48 W) and
+  post-wake `SLP_S0` read 0: S0ix had not asserted. Several ACPI reboots
+  kept `SLP_S0=0`; a `/sys/kernel/reboot/type=pci` reboot restored S0ix
+  (`SLP_S0` 25.9–26.0 s in 30 s probes). The 1-hour script now uses
+  `/run/current-system/sw/bin/bash` with exported PATH and remote HA
+  AC-restore; a clean 4 h rerun is still needed if required.
 - **Workday extrapolation (8 h unplugged not run in this session):**
   measured awake rates are 2.16–2.28 W idle, 5.70 W 1080p30 VAAPI video,
   6.40 W 1-core compile. A mixed 8 h day averaging ≤5 W uses ≤40 Wh = 76.4%
