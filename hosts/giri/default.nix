@@ -913,6 +913,12 @@ in
       CPU_ENERGY_PERF_POLICY_ON_AC = "performance";
       CPU_ENERGY_PERF_POLICY_ON_BAT = "balance_power";
       CPU_ENERGY_PERF_POLICY_ON_SAV = "power";
+      # Unplugged desktop default is power-saver (TLP profile SAV): disable
+      # boost and cap at 60% perf. Measured YouTube 1080p + 1-core compile:
+      # 10.3 W uncapped -> 8.5 W on battery, VAAPI playback stays smooth.
+      TLP_PROFILE_BAT = "SAV";
+      CPU_BOOST_ON_SAV = 0;
+      CPU_MAX_PERF_ON_SAV = 60;
       WIFI_POWER_SAVE_ON_AC = 0;
       WIFI_POWER_SAVE_ON_BAT = 1;
       RUNTIME_PM_ON_AC = "auto";
