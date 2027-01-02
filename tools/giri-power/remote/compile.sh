@@ -1,5 +1,5 @@
 #!/run/current-system/sw/bin/bash
-export PATH=/run/wrappers/bin:/run/current-system/sw/bin:/nix/var/nix/profiles/default/bin
+export PATH=/run/wrappers/bin:/etc/profiles/per-user/imo/bin:/run/current-system/sw/bin:/nix/var/nix/profiles/default/bin
 # 1-core gcc compile loop background workload. Run as imo.
 source "$(dirname "$0")/common.sh"
 cmd=${1:?start|stop}

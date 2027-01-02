@@ -1,5 +1,5 @@
 #!/run/current-system/sw/bin/bash
-export PATH=/run/wrappers/bin:/run/current-system/sw/bin:/nix/var/nix/profiles/default/bin
+export PATH=/run/wrappers/bin:/etc/profiles/per-user/imo/bin:/run/current-system/sw/bin:/nix/var/nix/profiles/default/bin
 # Deep-sleep + hardware prerequisite checks. Run as root.
 source "$(dirname "$0")/common.sh"
 fail=0; warn=0

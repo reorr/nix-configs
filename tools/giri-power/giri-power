@@ -259,12 +259,13 @@ cmd_compile() {
 }
 
 cmd_media() {
-  local secs=300 brightness=10 quality=1080p compile=0 label="chrome-media" a
+  local secs=300 brightness=10 quality=1080p compile=0 source_sel=auto label="chrome-media" a
   while [ $# -gt 0 ]; do
     case "$1" in
       --duration) secs=$(parse_duration "$2"); shift 2;;
       --brightness) brightness=$2; shift 2;;
       --quality) quality=$2; shift 2;;
+      --source) source_sel=$2; shift 2;;
       --compile) compile=1; shift;;
       --label) label=$2; shift 2;;
       *) die "media: unknown arg $1";;
@@ -276,7 +277,10 @@ cmd_media() {
   trap cleanup_desktop EXIT
   gssh "$REMOTE/session.sh start" || die "session start failed"
   gssh "$REMOTE/session.sh brightness $brightness" >/dev/null
-  gssh "$REMOTE/chrome.sh start $quality" || die "chrome start failed"
+  local start_out chrome_src
+  start_out=$(gssh "$REMOTE/chrome.sh start $quality $source_sel" 2>&1) || { echo "$start_out"; die "chrome start failed"; }
+  echo "$start_out"
+  chrome_src=$(printf '%s' "$start_out" | sed -n 's/^chrome_source=//p' | tail -1); [ -n "$chrome_src" ] || chrome_src=$source_sel
   [ "$compile" -eq 1 ] && gssh "$REMOTE/compile.sh start" >/dev/null || true
   local tmp; tmp=$(mktemp "${TMPDIR:-/tmp}/giri-power-media.XXXXXX")
   measure_awake "$secs" "$tmp"
@@ -293,7 +297,7 @@ cmd_media() {
   dropped=$(printf '%s' "$verify_out" | sed -n 's/.*"dropped": *\([0-9]*\).*/\1/p' | tail -1)
   [ -n "$vw" ] || vw=0; [ -n "$dropped" ] || dropped=0
   local expect_w=1920; [ "$quality" = 4k ] || [ "$quality" = 2160p ] && expect_w=3840
-  meta=$(printf '{"browser":"chrome","quality":"%s","brightness_pct":%s,"compile":%s,"video_width":%s,"expect_width":%s,"dropped_frames":%s,"verify_rc":%s}' "$quality" "$brightness" "$compile" "$vw" "$expect_w" "$dropped" "$verify_rc")
+  meta=$(printf '{"browser":"chrome","source":"%s","quality":"%s","brightness_pct":%s,"compile":%s,"video_width":%s,"expect_width":%s,"dropped_frames":%s,"verify_rc":%s}' "$chrome_src" "$quality" "$brightness" "$compile" "$vw" "$expect_w" "$dropped" "$verify_rc")
   analyze_result "$tmp" measure "$label-${quality}-b${brightness}$( [ "$compile" -eq 1 ] && echo -compile)" 8.0 0 "$meta"; local rc=$?
   [ "$verify_rc" -ne 0 ] && rc=1
   rm -f "$tmp"; ensure_plug_on || true
