@@ -1,0 +1,370 @@
+#!/usr/bin/env bash
+# giri-power: repeatable battery/sleep/power tests for giri.
+# Runs on the control host (Mac); drives giri over SSH and the smartplug via HA.
+set -u
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+GIRI_HOST="${GIRI_HOST:-192.168.10.133}"
+GIRI_USER="${GIRI_USER:-imo}"
+GIRI_REPO="${GIRI_REPO:-/home/imo/Projects/reorr/nix-configs}"
+REMOTE="$GIRI_REPO/tools/giri-power/remote"
+HA_URL="${HA_URL:-http://192.168.10.4:8123}"
+RESULT_DIR="$REPO_ROOT/power-results"
+LOCAL_TIMERS="${TMPDIR:-/tmp}/giri-power-timers.$$"
+LAST_RESULT_JSON=""
+
+SSH_OPTS=(-o BatchMode=yes -o ConnectTimeout=8 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null)
+gssh() { ssh "${SSH_OPTS[@]}" "$GIRI_USER@$GIRI_HOST" "$@"; }
+
+die() { echo "ERROR: $*" >&2; exit 1; }
+
+load_token() {
+  if [ -n "${HA_TOKEN:-}" ]; then return 0; fi
+  HA_TOKEN=$(python3 - <<'PY' 2>/dev/null
+import os,re
+s=open(os.path.expanduser('~/.config/opencode/opencode.json')).read()
+m=re.search(r'Authorization["\']?\s*[:=]\s*["\']Bearer\s+([^"\']+)', s)
+print(m.group(1).strip() if m else '')
+PY
+)
+  [ -n "$HA_TOKEN" ] || die "HA token not found (set HA_TOKEN env or ~/.config/opencode/opencode.json)"
+}
+ha_call() { # on|off
+  local svc=turn_off; [ "$1" = on ] && svc=turn_on
+  curl -s -m 15 -X POST -H "Authorization: Bearer $HA_TOKEN" -H "Content-Type: application/json" \
+    -d '{"entity_id":"switch.smart_plug_socket_1"}' "$HA_URL/api/services/switch/$svc" >/dev/null 2>&1
+}
+ha_state() {
+  curl -s -m 10 -H "Authorization: Bearer $HA_TOKEN" "$HA_URL/api/states/switch.smart_plug_socket_1" 2>/dev/null | sed -n 's/.*"state":"\([^"]*\)".*/\1/p'
+}
+ac_online() { gssh 'cat /sys/class/power_supply/AC/online' 2>/dev/null || echo "?"; }
+plug_on() {
+  local i ac
+  for i in $(seq 1 15); do
+    ha_call on; sleep 2
+    ac=$(ac_online)
+    [ "$ac" = 1 ] && return 0
+  done
+  echo "ERROR: failed to restore AC (AC=$ac)" >&2
+  return 1
+}
+plug_off() {
+  local i ac
+  for i in $(seq 1 12); do
+    ha_call off; sleep 2
+    ac=$(ac_online)
+    [ "$ac" = 0 ] && return 0
+  done
+  echo "ERROR: failed to cut AC (AC=$ac)" >&2
+  return 1
+}
+ensure_plug_on() { [ "$(ac_online)" = 1 ] || plug_on; }
+push_token() { printf '%s' "$HA_TOKEN" | gssh 'umask 077; cat > /tmp/giri-power-ha-token; chmod 600 /tmp/giri-power-ha-token'; }
+remove_token() { gssh 'rm -f /tmp/giri-power-ha-token' >/dev/null 2>&1 || true; }
+preflight_remote() { gssh "sudo /run/current-system/sw/bin/bash $REMOTE/preflight.sh"; }
+
+stop_timers() {
+  : > "$LOCAL_TIMERS"
+  gssh "systemctl list-units --type=timer --state=active --no-legend --plain | sort -u | sed 's/^ *//' | cut -d' ' -f1" 2>/dev/null | grep -v '^$' | sort -u > "$LOCAL_TIMERS" || true
+  gssh 'cat > /tmp/giri-power-timers' < "$LOCAL_TIMERS" || true
+  if [ -s "$LOCAL_TIMERS" ]; then
+    names=$(tr '\n' ' ' < "$LOCAL_TIMERS")
+    gssh "sudo systemctl stop $names" >/dev/null 2>&1 || true
+  fi
+  echo "stopped_timers=$(tr '\n' ' ' < "$LOCAL_TIMERS")"
+}
+restore_timers() {
+  if [ -s "$LOCAL_TIMERS" ]; then
+    gssh 'while read -r t; do [ -n "$t" ] && sudo systemctl start "$t" >/dev/null 2>&1 || true; done < /tmp/giri-power-timers' >/dev/null 2>&1 || true
+  fi
+  gssh 'rm -f /tmp/giri-power-timers' >/dev/null 2>&1 || true
+}
+restore_timers_from_remote() {
+  gssh 'if [ -r /tmp/giri-power-timers ]; then while read -r t; do [ -n "$t" ] && sudo systemctl start "$t" >/dev/null 2>&1 || true; done < /tmp/giri-power-timers; fi; rm -f /tmp/giri-power-timers' >/dev/null 2>&1 || true
+}
+
+parse_duration() {
+  local v=${1:?duration}
+  case "$v" in
+    *h) echo $(( ${v%h} * 3600 ));;
+    *m) echo $(( ${v%m} * 60 ));;
+    *s) echo "${v%s}";;
+    *) echo "$v";;
+  esac
+}
+
+analyze_result() { # local_file mode label threshold-w warn-w metadata-json
+  local in=$1 mode=$2 label=$3 thr=$4 warn=$5 meta=$6
+  local ts out label_safe
+  ts=$(date +%Y%m%d-%H%M%S)
+  label_safe=$(printf '%s' "$label" | tr -c 'A-Za-z0-9_.-' '_')
+  mkdir -p "$RESULT_DIR"
+  out="$RESULT_DIR/${ts}-${label_safe}.json"
+  python3 "$SCRIPT_DIR/analyze.py" --input "$in" --out "$out" --mode "$mode" --label "$label" \
+    --threshold-w "$thr" --warn-w "$warn" --metadata "$meta"
+  local rc=$?
+  LAST_RESULT_JSON="$out"
+  return $rc
+}
+
+fetch_remote_result() { # local_out
+  local out=$1 i
+  for i in $(seq 1 30); do
+    gssh 'sudo cat /tmp/giri-power-result.txt 2>/dev/null' > "$out" 2>/dev/null || true
+    if [ -s "$out" ] && grep -q '^finished_at=' "$out"; then return 0; fi
+    sleep 2
+  done
+  return 1
+}
+
+run_suspend_once() { # secs label
+  local secs=$1 label=$2 tmp
+  load_token
+  ensure_plug_on || die "cannot ensure AC before suspend"
+  preflight_remote || die "preflight failed"
+  tmp=$(mktemp "${TMPDIR:-/tmp}/giri-power-sleep.XXXXXX")
+  push_token
+  stop_timers
+  gssh 'sudo rm -f /tmp/giri-power-result.txt' >/dev/null 2>&1 || true
+  plug_off || { restore_timers; remove_token; die "failed to cut AC"; }
+  gssh "sudo systemd-run --no-block --unit=giri-power-sleep --collect /run/current-system/sw/bin/bash $REMOTE/suspend.sh $secs /tmp/giri-power-result.txt" >/dev/null 2>&1 || true
+  echo "sleeping for ${secs}s (awake wait $(date +%T))..."
+  sleep $(( secs + 35 ))
+  # safety restore AC; remote worker also restores itself right after wake
+  plug_on || echo "WARN: local AC restore failed; worker may have restored it" >&2
+  fetch_remote_result "$tmp" || true
+  if [ ! -s "$tmp" ] || ! grep -q '^finished_at=' "$tmp"; then
+    restore_timers; remove_token; rm -f "$tmp"
+    die "no suspend result from giri"
+  fi
+  restore_timers
+  remove_token
+  gssh 'sudo rm -f /tmp/giri-power-result.txt' >/dev/null 2>&1 || true
+  cat "$tmp" > "${TMPDIR:-/tmp}/giri-power-last-result.txt"
+  analyze_result "$tmp" sleep "$label" 0 0 "{\"duration_s\":$secs}"
+  local rc=$?
+  rm -f "$tmp"
+  ensure_plug_on || true
+  return $rc
+}
+
+measure_awake() { # secs local_out
+  local secs=$1 out=$2 tmp
+  ensure_plug_on || die "cannot ensure AC before measurement"
+  tmp=$(mktemp "${TMPDIR:-/tmp}/giri-power-measure.XXXXXX")
+  stop_timers
+  gssh 'sudo rm -f /tmp/giri-power-result.txt' >/dev/null 2>&1 || true
+  plug_off || { restore_timers; die "failed to cut AC"; }
+  gssh "sudo /run/current-system/sw/bin/bash $REMOTE/measure.sh $secs /tmp/giri-power-result.txt" >/dev/null 2>&1 || true
+  plug_on || echo "WARN: AC restore failed" >&2
+  fetch_remote_result "$tmp" || true
+  restore_timers
+  gssh 'sudo rm -f /tmp/giri-power-result.txt' >/dev/null 2>&1 || true
+  if [ ! -s "$tmp" ] || ! grep -q '^post_energy_uwh=' "$tmp"; then rm -f "$tmp"; die "no measurement result from giri"; fi
+  cp "$tmp" "$out"; rm -f "$tmp"
+  ensure_plug_on || true
+}
+
+cleanup_desktop() {
+  gssh "$REMOTE/session.sh stop" >/dev/null 2>&1 || true
+  restore_timers_from_remote
+  remove_token
+  load_token 2>/dev/null || true
+  [ -n "${HA_TOKEN:-}" ] && ensure_plug_on || true
+}
+
+cmd_preflight() { load_token; ensure_plug_on; load_token; preflight_remote; }
+
+cmd_probe() {
+  load_token; run_suspend_once 30 "probe-30s"; local rc=$?; ensure_plug_on || true; exit $rc
+}
+
+cmd_sleep() {
+  local secs="" no_probe=0 label="sleep" a
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --duration) secs=$(parse_duration "$2"); shift 2;;
+      --no-probe) no_probe=1; shift;;
+      --label) label=$2; shift 2;;
+      *) die "sleep: unknown arg $1";;
+    esac
+  done
+  [ -n "$secs" ] || die "sleep: --duration required"
+  load_token
+  if [ "$secs" -ge 300 ] && [ "$no_probe" -eq 0 ]; then
+    echo "=== preflight probe (30s) ==="
+    run_suspend_once 30 "${label}-probe" || die "preflight probe failed (S0ix not working); use 'reset-s0ix' then retry"
+  fi
+  echo "=== sleep test ${secs}s ==="
+  run_suspend_once "$secs" "$label"; local rc=$?
+  ensure_plug_on || true
+  exit $rc
+}
+
+cmd_idle() {
+  local secs=300 brightness=1 label="idle" screen_off=0 a
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --duration) secs=$(parse_duration "$2"); shift 2;;
+      --brightness) brightness=$2; shift 2;;
+      --screen-off) screen_off=1; shift;;
+      --label) label=$2; shift 2;;
+      *) die "idle: unknown arg $1";;
+    esac
+    done
+  load_token; ensure_plug_on || die "need AC online"
+  preflight_remote || die "preflight failed"
+  trap cleanup_desktop EXIT
+  gssh "$REMOTE/session.sh start" || die "session start failed"
+  gssh "$REMOTE/session.sh brightness $brightness" >/dev/null
+  [ "$screen_off" -eq 1 ] && gssh "$REMOTE/session.sh screen off" >/dev/null
+  local tmp; tmp=$(mktemp "${TMPDIR:-/tmp}/giri-power-idle.XXXXXX")
+  measure_awake "$secs" "$tmp"
+  [ "$screen_off" -eq 1 ] && gssh "$REMOTE/session.sh screen on" >/dev/null || true
+  gssh "$REMOTE/session.sh stop" >/dev/null 2>&1 || true
+  restore_timers_from_remote; remove_token
+  trap - EXIT
+  local meta; meta=$(printf '{"brightness_pct":%s,"screen_off":%s}' "$brightness" "$screen_off")
+  analyze_result "$tmp" measure "$label-b${brightness}" 3.0 2.0 "$meta"; local rc=$?
+  rm -f "$tmp"; ensure_plug_on || true
+  exit $rc
+}
+
+cmd_compile() {
+  local secs=300 brightness=1 label="compile" a
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --duration) secs=$(parse_duration "$2"); shift 2;;
+      --brightness) brightness=$2; shift 2;;
+      --label) label=$2; shift 2;;
+      *) die "compile: unknown arg $1";;
+    esac
+  done
+  load_token; ensure_plug_on || die "need AC online"
+  preflight_remote || die "preflight failed"
+  trap cleanup_desktop EXIT
+  gssh "$REMOTE/session.sh start" || die "session start failed"
+  gssh "$REMOTE/session.sh brightness $brightness" >/dev/null
+  gssh "$REMOTE/compile.sh start" || die "compile start failed"
+  local tmp; tmp=$(mktemp "${TMPDIR:-/tmp}/giri-power-compile.XXXXXX")
+  measure_awake "$secs" "$tmp"
+  gssh "$REMOTE/compile.sh stop" >/dev/null 2>&1 || true
+  gssh "$REMOTE/session.sh stop" >/dev/null 2>&1 || true
+  restore_timers_from_remote; remove_token
+  trap - EXIT
+  local meta; meta=$(printf '{"brightness_pct":%s}' "$brightness")
+  analyze_result "$tmp" measure "$label-b${brightness}-1core" 8.0 0 "$meta"; local rc=$?
+  rm -f "$tmp"; ensure_plug_on || true
+  exit $rc
+}
+
+cmd_media() {
+  local secs=300 brightness=10 quality=1080p compile=0 label="chrome-media" a
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --duration) secs=$(parse_duration "$2"); shift 2;;
+      --brightness) brightness=$2; shift 2;;
+      --quality) quality=$2; shift 2;;
+      --compile) compile=1; shift;;
+      --label) label=$2; shift 2;;
+      *) die "media: unknown arg $1";;
+    esac
+  done
+  case "$quality" in 1080p|4k|2160p) ;; *) die "quality must be 1080p or 4k";; esac
+  load_token; ensure_plug_on || die "need AC online"
+  preflight_remote || die "preflight failed"
+  trap cleanup_desktop EXIT
+  gssh "$REMOTE/session.sh start" || die "session start failed"
+  gssh "$REMOTE/session.sh brightness $brightness" >/dev/null
+  gssh "$REMOTE/chrome.sh start $quality" || die "chrome start failed"
+  [ "$compile" -eq 1 ] && gssh "$REMOTE/compile.sh start" >/dev/null || true
+  local tmp; tmp=$(mktemp "${TMPDIR:-/tmp}/giri-power-media.XXXXXX")
+  measure_awake "$secs" "$tmp"
+  local verify_out verify_rc=0
+  verify_out=$(gssh "$REMOTE/chrome.sh verify $quality" 2>&1) || verify_rc=$?
+  echo "$verify_out"
+  [ "$compile" -eq 1 ] && gssh "$REMOTE/compile.sh stop" >/dev/null 2>&1 || true
+  gssh "$REMOTE/chrome.sh stop" >/dev/null 2>&1 || true
+  gssh "$REMOTE/session.sh stop" >/dev/null 2>&1 || true
+  restore_timers_from_remote; remove_token
+  trap - EXIT
+  local vw dropped meta
+  vw=$(printf '%s' "$verify_out" | sed -n 's/.*"w": *\([0-9]*\).*/\1/p' | tail -1)
+  dropped=$(printf '%s' "$verify_out" | sed -n 's/.*"dropped": *\([0-9]*\).*/\1/p' | tail -1)
+  [ -n "$vw" ] || vw=0; [ -n "$dropped" ] || dropped=0
+  local expect_w=1920; [ "$quality" = 4k ] || [ "$quality" = 2160p ] && expect_w=3840
+  meta=$(printf '{"browser":"chrome","quality":"%s","brightness_pct":%s,"compile":%s,"video_width":%s,"expect_width":%s,"dropped_frames":%s,"verify_rc":%s}' "$quality" "$brightness" "$compile" "$vw" "$expect_w" "$dropped" "$verify_rc")
+  analyze_result "$tmp" measure "$label-${quality}-b${brightness}$( [ "$compile" -eq 1 ] && echo -compile)" 8.0 0 "$meta"; local rc=$?
+  [ "$verify_rc" -ne 0 ] && rc=1
+  rm -f "$tmp"; ensure_plug_on || true
+  exit $rc
+}
+
+cmd_reset_s0ix() {
+  echo "PCI-reset reboot to clear stuck SLP_S0 state..."
+  gssh 'echo pci | sudo tee /sys/kernel/reboot/type >/dev/null; sudo systemctl reboot' >/dev/null 2>&1 || true
+  sleep 20
+  local i ok=0
+  for i in $(seq 1 30); do
+    if gssh 'readlink /run/current-system' >/dev/null 2>&1; then ok=1; break; fi
+    sleep 2
+  done
+  [ "$ok" -eq 1 ] || die "giri did not come back after PCI-reset reboot"
+  sleep 4
+  echo "giri back up: $(gssh 'uptime; systemctl is-active greetd; echo touchpad=$(cat /sys/bus/i2c/devices/i2c-SYNA0103:00/power/wakeup)' 2>/dev/null | tr '\n' ' ')"
+}
+
+cmd_cleanup() {
+  printf '96\n' | gssh 'sudo tee /sys/class/backlight/intel_backlight/brightness >/dev/null' >/dev/null 2>&1 || true
+  gssh "$REMOTE/session.sh stop" >/dev/null 2>&1 || true
+  gssh "$REMOTE/chrome.sh stop" >/dev/null 2>&1 || true
+  gssh "$REMOTE/compile.sh stop" >/dev/null 2>&1 || true
+  restore_timers_from_remote
+  remove_token
+  gssh 'rm -f /tmp/giri-power-*' >/dev/null 2>&1 || true
+  load_token 2>/dev/null || true
+  [ -n "${HA_TOKEN:-}" ] && { ensure_plug_on || true; }
+  echo "cleanup done"
+}
+
+cmd_report() {
+  local files
+  files=$(ls -1 "$RESULT_DIR"/*.json 2>/dev/null | tail -10 || true)
+  [ -n "$files" ] || die "no results in $RESULT_DIR"
+  python3 - "$files" <<'PY'
+import json,sys
+for p in sys.argv[1].splitlines():
+    d=json.load(open(p)); dr=d.get('derived',{})
+    print(f"{d.get('timestamp')} {d.get('mode'):7s} {d.get('label'):28s} {'PASS' if d.get('passed') else 'FAIL'} avg={dr.get('avg_w')}W slp_s0={dr.get('slp_s0_ratio')} rapl={dr.get('rapl_w')}W cap={dr.get('capacity_start')}->{dr.get('capacity_end')} ret7d={dr.get('projected_7d_retained_pct')}%")
+PY
+}
+
+usage() {
+  cat <<'USAGE'
+giri-power commands:
+  preflight
+  probe [--label L]                              30s battery S0ix probe
+  sleep --duration 30s|1h|4h [--no-probe]        preflight+probe (auto >=5min), then suspend test
+  idle --duration 5m --brightness 1|5|10 [--screen-off]
+  compile --duration 5m [--brightness 1]
+  media --duration 5m --brightness 5|10 --quality 1080p|4k [--compile]
+  reset-s0ix                                     PCI-reset reboot if SLP_S0 stuck at 0
+  cleanup
+  report
+Env: GIRI_HOST, GIRI_REPO, HA_TOKEN, HA_URL
+USAGE
+}
+cmd=${1:-help}; shift || true
+case "$cmd" in
+  preflight) cmd_preflight "$@";;
+  probe) cmd_probe "$@";;
+  sleep) cmd_sleep "$@";;
+  idle) cmd_idle "$@";;
+  compile) cmd_compile "$@";;
+  media) cmd_media "$@";;
+  reset-s0ix) cmd_reset_s0ix "$@";;
+  cleanup) cmd_cleanup "$@";;
+  report) cmd_report "$@";;
+  help|-h|--help) usage;;
+  *) usage; exit 2;;
+esac

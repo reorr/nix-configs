@@ -497,6 +497,9 @@ in
   environment.systemPackages =
     (with pkgs; [
       sbctl
+      ethtool
+      iw
+      python3       # giri-power Chrome CDP helper / tooling
       ghostty
       # file manager: answers org.freedesktop.FileManager1 (mandara "Open
       # folder" / "Show in folder") and registers the inode/directory handler
