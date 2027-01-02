@@ -1,4 +1,5 @@
 #!/run/current-system/sw/bin/bash
+export PATH=/run/current-system/sw/bin:/run/wrappers/bin:/nix/var/nix/profiles/default/bin
 # Chrome YouTube workload via CDP. Run as imo. Args: start|stop|verify QUALITY
 source "$(dirname "$0")/common.sh"
 cmd=${1:?start|stop|verify}; quality=${2:-hd1080}

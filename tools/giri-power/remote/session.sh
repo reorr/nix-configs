@@ -1,4 +1,5 @@
 #!/run/current-system/sw/bin/bash
+export PATH=/run/current-system/sw/bin:/run/wrappers/bin:/nix/var/nix/profiles/default/bin
 # Temporary niri+Mandara desktop session for awake power tests. Run as imo.
 source "$(dirname "$0")/common.sh"
 cmd=${1:?start|stop|brightness|screen|status}

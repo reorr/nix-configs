@@ -1,4 +1,5 @@
 #!/run/current-system/sw/bin/bash
+export PATH=/run/current-system/sw/bin:/run/wrappers/bin:/nix/var/nix/profiles/default/bin
 # Shared remote helpers for giri-power. Source this from remote scripts.
 export PATH=/run/current-system/sw/bin:/run/wrappers/bin:/nix/var/nix/profiles/default/bin
 export XDG_RUNTIME_DIR=/run/user/1000

@@ -1,4 +1,5 @@
 #!/run/current-system/sw/bin/bash
+export PATH=/run/current-system/sw/bin:/run/wrappers/bin:/nix/var/nix/profiles/default/bin
 # Fixed-duration awake battery measurement. Args: SECONDS OUTFILE. Run as root.
 source "$(dirname "$0")/common.sh"
 SECS=${1:?seconds}; OUTFILE=${2:-/tmp/giri-power-result.txt}
