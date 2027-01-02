@@ -828,6 +828,9 @@ in
   # from 99-local.rules because it runs after 73-seat-late.rules.
   services.udev.extraRules = ''
     KERNEL=="uinput", SUBSYSTEM=="misc", GROUP="input", MODE="0660", OPTIONS+="static_node=uinput"
+    # Touchpad IRQ fires ~every 0.4 s in s2idle; the early tmpfiles write runs
+    # before i2c-hid creates the i2c client, so force wakeup off on device add.
+    ACTION=="add|change", SUBSYSTEM=="i2c", KERNEL=="i2c-SYNA0103:00", ATTR{power/wakeup}="disabled"
   '';
 
   # Synaptics touchpad (i2c-SYNA0103:00) fires ~1 wakeup interrupt every 0.4s during
