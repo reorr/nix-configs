@@ -803,6 +803,10 @@ in
   };
 
   hardware.graphics.enable = true;
+  # Tiger Lake VAAPI needs the iHD driver; without it Chrome/mpv fall back
+  # to software decode (and log vaInitialize failed: unknown libva error).
+  hardware.graphics.extraPackages = with pkgs; [ intel-media-driver ];
+  environment.sessionVariables.LIBVA_DRIVERS_PATH = "/run/opengl-driver/lib/dri";
   hardware.enableRedistributableFirmware = true;   # iwlwifi / i915 / ... firmware
   hardware.bluetooth.enable = true;                # CF-FV1 has bluetooth; /var/lib/bluetooth is persisted
   # dconf D-Bus service: Mandara's theme.sync_system calls `gsettings set
@@ -824,6 +828,9 @@ in
   # from 99-local.rules because it runs after 73-seat-late.rules.
   services.udev.extraRules = ''
     KERNEL=="uinput", SUBSYSTEM=="misc", GROUP="input", MODE="0660", OPTIONS+="static_node=uinput"
+    # Touchpad IRQ fires ~every 0.4 s in s2idle; the early tmpfiles write runs
+    # before i2c-hid creates the i2c client, so force wakeup off on device add.
+    ACTION=="add|change", SUBSYSTEM=="i2c", KERNEL=="i2c-SYNA0103:00", ATTR{power/wakeup}="disabled"
   '';
 
   # Synaptics touchpad (i2c-SYNA0103:00) fires ~1 wakeup interrupt every 0.4s during
@@ -913,6 +920,12 @@ in
       CPU_ENERGY_PERF_POLICY_ON_AC = "performance";
       CPU_ENERGY_PERF_POLICY_ON_BAT = "balance_power";
       CPU_ENERGY_PERF_POLICY_ON_SAV = "power";
+      # Unplugged desktop default is power-saver (TLP profile SAV): disable
+      # boost and cap at 60% perf. Measured YouTube 1080p + 1-core compile:
+      # 10.3 W uncapped -> 8.5 W on battery, VAAPI playback stays smooth.
+      TLP_PROFILE_BAT = "SAV";
+      CPU_BOOST_ON_SAV = 0;
+      CPU_MAX_PERF_ON_SAV = 60;
       WIFI_POWER_SAVE_ON_AC = 0;
       WIFI_POWER_SAVE_ON_BAT = 1;
       RUNTIME_PM_ON_AC = "auto";
