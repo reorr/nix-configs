@@ -281,6 +281,9 @@ cmd_media() {
   start_out=$(gssh "$REMOTE/chrome.sh start $quality $source_sel" 2>&1) || { echo "$start_out"; die "chrome start failed"; }
   echo "$start_out"
   chrome_src=$(printf '%s' "$start_out" | sed -n 's/^chrome_source=//p' | tail -1); [ -n "$chrome_src" ] || chrome_src=$source_sel
+  local start_verify start_dropped
+  start_verify=$(gssh "$REMOTE/chrome.sh verify $quality" 2>&1 || true)
+  start_dropped=$(printf '%s' "$start_verify" | sed -n 's/.*"dropped": *\([0-9]*\).*/\1/p' | tail -1); [ -n "$start_dropped" ] || start_dropped=0
   [ "$compile" -eq 1 ] && gssh "$REMOTE/compile.sh start" >/dev/null || true
   local tmp; tmp=$(mktemp "${TMPDIR:-/tmp}/giri-power-media.XXXXXX")
   measure_awake "$secs" "$tmp"
@@ -292,12 +295,13 @@ cmd_media() {
   gssh "$REMOTE/session.sh stop" >/dev/null 2>&1 || true
   restore_timers_from_remote; remove_token
   trap - EXIT
-  local vw dropped meta
+  local vw dropped dropped_delta meta
   vw=$(printf '%s' "$verify_out" | sed -n 's/.*"w": *\([0-9]*\).*/\1/p' | tail -1)
   dropped=$(printf '%s' "$verify_out" | sed -n 's/.*"dropped": *\([0-9]*\).*/\1/p' | tail -1)
   [ -n "$vw" ] || vw=0; [ -n "$dropped" ] || dropped=0
+  dropped_delta=$(( dropped - start_dropped )); [ "$dropped_delta" -lt 0 ] && dropped_delta=0
   local expect_w=1920; [ "$quality" = 4k ] || [ "$quality" = 2160p ] && expect_w=3840
-  meta=$(printf '{"browser":"chrome","source":"%s","quality":"%s","brightness_pct":%s,"compile":%s,"video_width":%s,"expect_width":%s,"dropped_frames":%s,"verify_rc":%s}' "$chrome_src" "$quality" "$brightness" "$compile" "$vw" "$expect_w" "$dropped" "$verify_rc")
+  meta=$(printf '{"browser":"chrome","source":"%s","quality":"%s","brightness_pct":%s,"compile":%s,"video_width":%s,"expect_width":%s,"dropped_frames":%s,"dropped_start":%s,"dropped_end":%s,"verify_rc":%s}' "$chrome_src" "$quality" "$brightness" "$compile" "$vw" "$expect_w" "$dropped_delta" "$start_dropped" "$dropped" "$verify_rc")
   analyze_result "$tmp" measure "$label-${quality}-b${brightness}$( [ "$compile" -eq 1 ] && echo -compile)" 8.0 0 "$meta"; local rc=$?
   [ "$verify_rc" -ne 0 ] && rc=1
   rm -f "$tmp"; ensure_plug_on || true
